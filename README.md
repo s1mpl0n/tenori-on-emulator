@@ -26,6 +26,58 @@ python3 -m http.server 8000
 * Zum Einschalten den **STANDBY/ON**-Schalter unter dem Gerät betätigen (oder einfach aufs Gerät tippen).
   Der Browser erlaubt Ton erst nach dieser ersten Interaktion.
 
+## Auf dem Homeserver (Docker)
+
+Der Emulator ist eine rein statische Webseite. Das mitgelieferte Image liefert sie mit nginx aus
+(ohne Root-Rechte, schreibgeschütztes Dateisystem, Healthcheck, gzip). Nötig sind nur Docker und Docker Compose.
+
+```bash
+git clone https://github.com/<benutzer>/<repository>.git tenori-on-emulator
+```
+
+```bash
+cd tenori-on-emulator
+```
+
+```bash
+docker compose up -d --build
+```
+
+Danach im Browser `http://<server-ip>:8080` öffnen. Einen anderen Port stellst du in `docker-compose.yml`
+links bei `ports` ein (z. B. `"8090:8080"`).
+
+**Aktualisieren:**
+
+```bash
+git pull && docker compose up -d --build
+```
+
+**Wo liegen die Daten?** Nicht auf dem Server: Gespeicherte Songs, Blöcke, „Save As Default“ und User-Voices
+landen im Browser des jeweiligen Geräts (IndexedDB). Zwischen Geräten überträgst du sie über
+Export/Import im Seitenpanel. Der Container braucht deshalb kein Volume und kein Backup.
+
+**HTTPS und Web-MIDI:** Über `http://<server-ip>` funktioniert alles außer Web-MIDI – Browser bieten MIDI nur
+auf sicheren Seiten an (HTTPS oder `localhost`). Möglichkeiten:
+
+* **Vorhandener Reverse-Proxy** (Nginx Proxy Manager, Traefik, Caddy …): einfach auf `tenori-on:8080`
+  bzw. `<server-ip>:8080` weiterleiten.
+* **Mitgelieferter Caddy** mit eigener lokaler Zertifizierungsstelle: `.env.example` nach `.env` kopieren,
+  dort `TENORI_HOST` auf IP oder Hostnamen des Servers setzen, dann
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+  ```
+
+  und `https://<TENORI_HOST>:8443` öffnen. Damit der Browser nicht warnt, das Root-Zertifikat von Caddy
+  exportieren und auf den Geräten als vertrauenswürdig installieren:
+
+  ```bash
+  docker cp tenori-on-caddy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt
+  ```
+
+* **Nur zum Ausprobieren in Chrome:** unter `chrome://flags/#unsafely-treat-insecure-origin-as-secure`
+  die Adresse `http://<server-ip>:8080` eintragen.
+
 ## Bedienung
 
 | Hardware | Maus / Touch | Tastatur |
@@ -110,6 +162,7 @@ Von Pika Blue übernommen:
 | `js/midi.js` | Web-MIDI |
 | `js/ui.js`, `css/tenori.css`, `index.html` | Gehäuse, Eingabe, Seitenpanel |
 | `tools/bundle.py` | baut die Ein-Datei-Version |
+| `Dockerfile`, `docker-compose*.yml`, `docker/` | Container (nginx) und optionales HTTPS über Caddy |
 | `tests/` | Node-Test (Menüs, Sequencer) und Playwright-Smoke-Test |
 
 Debug-Zugriff in der Browser-Konsole: `tenori.dev`, `tenori.synth`, `tenori.files`, `tenori.menu`.
@@ -137,7 +190,8 @@ npm run build
 
 erzeugt die Ein-Datei-Version `dist/tenori-on-emulator.html`.
 
-Beide Tests laufen bei jedem Push automatisch über GitHub Actions (`.github/workflows/test.yml`).
+Bei jedem Push laufen über GitHub Actions (`.github/workflows/test.yml`) beide Tests, der Test der
+Ein-Datei-Version und ein Test gegen den gebauten Docker-Container.
 
 ## Veröffentlichen (GitHub Pages)
 

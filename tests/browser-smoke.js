@@ -1,10 +1,13 @@
 // Browser smoke test (Playwright/Chromium): power on, all six modes, function buttons,
 // menus, file save, recording, demo song, Interior mode. Fails on console errors.
 //   npm install && npx playwright install chromium && npm run test:browser
+//   node tests/browser-smoke.js http://localhost:8080/     (gegen den Docker-Container)
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
-const url = 'file://' + path.resolve(__dirname, '..', process.argv[2] || 'index.html');
+// argument: a file relative to the repo (default index.html) or an http(s) URL, e.g. http://localhost:8080/
+const arg = process.argv[2] || 'index.html';
+const url = /^https?:\/\//.test(arg) ? arg : 'file://' + path.resolve(__dirname, '..', arg);
 
 (async () => {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
