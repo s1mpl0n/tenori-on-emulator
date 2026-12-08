@@ -1,0 +1,22 @@
+# TENORI-ON Web Emulator on a home server (run inside this folder):
+#   docker compose up -d --build
+# Then open http://<server-ip>:8080 in a browser.
+name: tenori-on
+
+services:
+  tenori-on:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: tenori-on-emulator:latest
+    container_name: tenori-on
+    restart: unless-stopped
+    ports:
+      - "8080:8080"          # change the left-hand side to use another port on the host
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

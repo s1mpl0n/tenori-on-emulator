@@ -1,0 +1,45 @@
+# Creates a GitHub release when a version tag is pushed, e.g.
+#   git tag -a v0.1.1 -m "Version 0.1.1" && git push origin v0.1.1
+# The release notes are taken from CHANGELOG.md; the single-file version is attached.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check that the tag matches package.json
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          test "v$VERSION" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match package.json version $VERSION"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Run the Node tests
+        run: npm test
+      - name: Build the single-file version
+        run: |
+          npm run build
+          cp dist/tenori-on-emulator.html "dist/tenori-on-emulator-$VERSION.html"
+      - name: Extract the release notes from CHANGELOG.md
+        run: |
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md || { echo "No CHANGELOG.md section for $VERSION"; exit 1; }
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "dist/tenori-on-emulator-$VERSION.html" \
+            --title "TENORI-ON Web Emulator $VERSION" --notes-file release-notes.md --verify-tag

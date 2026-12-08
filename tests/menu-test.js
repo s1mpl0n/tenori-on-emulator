@@ -4,7 +4,7 @@
 const path = require('path');
 global.window = { TNR: {} };
 global.performance = global.performance || require('perf_hooks').performance;
-['data', 'synth', 'core', 'lcd', 'menu', 'files', 'midi'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
+['data', 'synth', 'core', 'lcd', 'menu', 'files', 'midi'].forEach((f) => require(path.join(__dirname, '..', 'src', 'js', f + '.js')));
 const T = window.TNR;
 
 const synth = new T.Synth(), dev = new T.Device(synth), files = new T.Files(dev), menu = new T.Menu(dev, files), lcd = new T.LCD(null);
@@ -46,5 +46,9 @@ try {
   for (let l = 0; l < 16; l++) { dev.setLayer(l); dev.renderLayer(out, 0); }
 } catch (e) { errors++; console.error('FAIL sequencer', e.stack); }
 
-console.log(`menu/fn pages: ${pages}, errors: ${errors}`);
+// the version shown on the LCD must match package.json
+const pkg = require(path.join(__dirname, '..', 'package.json'));
+if (T.VERSION !== pkg.version) { errors++; console.error('FAIL version: data.js ' + T.VERSION + ' vs package.json ' + pkg.version); }
+
+console.log(`menu/fn pages: ${pages}, errors: ${errors}, version ${T.VERSION}`);
 process.exit(errors ? 1 : 0);

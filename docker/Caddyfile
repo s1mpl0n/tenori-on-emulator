@@ -1,5 +1,5 @@
-# Optionaler HTTPS-Zugang (nötig für Web-MIDI) mit Caddys eigener lokaler Zertifizierungsstelle.
-# TENORI_HOST = Hostname oder IP, unter der der Server im Heimnetz erreichbar ist.
+# Optional HTTPS front end (required for Web MIDI) using Caddy's own local certificate authority.
+# TENORI_HOST = host name or IP address under which the server is reachable on the local network.
 {$TENORI_HOST} {
 	tls internal
 	encode gzip

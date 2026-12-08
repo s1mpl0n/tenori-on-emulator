@@ -1,5 +1,5 @@
-# Veröffentlicht den Emulator auf GitHub Pages.
-# Einmalig aktivieren: Repository → Settings → Pages → Source: "GitHub Actions".
+# Publishes the emulator on GitHub Pages.
+# Enable once: repository Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
 name: GitHub Pages
 
 on:
@@ -24,12 +24,16 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Ein-Datei-Version bauen
-        run: python3 tools/bundle.py
-      - name: Seite zusammenstellen
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the single-file version
+        run: npm run build
+      - name: Assemble the site
         run: |
           mkdir _site
-          cp -r index.html css js docs dist _site/
+          cp -r src/. _site/
+          cp -r dist _site/dist
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -7,8 +7,9 @@
     constructor(dev) { this.dev = dev; this.access = null; this.inPort = null; this.held = new Map(); this.bank = new Array(16).fill(0); }
     get supported() { return !!navigator.requestMIDIAccess; }
     async enable() {
-      if (!window.isSecureContext) throw new Error('Web-MIDI braucht HTTPS (oder localhost) – siehe README, Abschnitt Docker.');
-      if (!this.supported) throw new Error('Web MIDI wird von diesem Browser nicht unterstützt.');
+      // errors carry an i18n key in .code; the UI shows the translated text
+      if (!window.isSecureContext) throw Object.assign(new Error('Web MIDI requires HTTPS (or localhost)'), { code: 'midi.insecure' });
+      if (!this.supported) throw Object.assign(new Error('This browser does not support Web MIDI'), { code: 'midi.unsupported' });
       if (!this.access) { this.access = await navigator.requestMIDIAccess({ sysex: false }); this.access.onstatechange = () => this.dev.emit('midi'); }
       return this.ports();
     }

@@ -63,7 +63,7 @@
       tempo: 75, transpose: 0, scale: 'Ionian', hwVol: 96, masterVol: 96, mute: false,
       quantize: true, pushSens: 120, tuning: 0, local: true, sync: 'MASTER', loopInd: true,
       revType: 'HALL1', revParam: 40, choType: 'NO EFFECT', choParam: 0,
-      interior: { type: 'Song(DEMO)', saver: 'Interior', saverTime: 10, timeSig: false, alarm: false, alarmH: 7, alarmM: 0, clockOffset: 0 },
+      interior: { type: 'Song(DEMO)', saver: 'Interior', saverTime: 10, timeSig: false, alarm: false, alarmH: 0, alarmM: 0, clockOffset: 0 },
       owner: 'No Name',
       curLayer: 0, curBlock: 0,
     };

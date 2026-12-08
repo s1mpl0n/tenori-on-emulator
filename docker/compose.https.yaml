@@ -1,0 +1,23 @@
+# Optional: HTTPS via Caddy (needed for Web MIDI from other devices on the network).
+# Run inside this folder; TENORI_HOST is the server's IP or host name (or put it in docker/.env):
+#   TENORI_HOST=192.168.1.10 docker compose -f compose.yaml -f compose.https.yaml up -d --build
+# Then open https://<TENORI_HOST>:8443
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: tenori-on-caddy
+    restart: unless-stopped
+    depends_on:
+      - tenori-on
+    environment:
+      TENORI_HOST: ${TENORI_HOST:?set TENORI_HOST to the server's IP address or host name}
+    ports:
+      - "8443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

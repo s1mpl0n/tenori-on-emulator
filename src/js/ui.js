@@ -17,6 +17,8 @@
   const toastEl = document.createElement('div'); toastEl.id = 'toast'; document.body.appendChild(toastEl);
   let toastT = 0;
   const toast = (msg) => { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2600); };
+  const t = T.i18n.t;
+  const toastErr = (e) => toast(t('toast.error', { msg: e.code ? t(e.code) : (e.message || e) }));
 
   /* ------------------------------------------------------------------ */
   /* boot & power                                                         */
@@ -34,7 +36,7 @@
     if (w !== 'power') return;
     document.body.classList.toggle('on', dev.power);
     $('#power').setAttribute('aria-pressed', String(dev.power));
-    $('#p-power').textContent = dev.power ? 'Ausschalten' : 'Einschalten';
+    $('#p-power').textContent = t(dev.power ? 'power.off' : 'power.on');
     $('#p-power').classList.toggle('on', dev.power);
   });
   $('#power').addEventListener('click', (e) => { e.stopPropagation(); togglePower(); });
@@ -257,7 +259,7 @@
     r.addEventListener('change', () => { document.body.dataset.body = r.value; store.set('body', r.value); geo = null; });
   });
   const pk = $('#p-pika'); pk.checked = dev.pika;
-  pk.addEventListener('change', () => { dev.pika = pk.checked; store.set('pika', dev.pika); toast(dev.pika ? 'Pika-Blue-Erweiterungen aktiv' : 'Original-Firmware-Umfang'); dev.emit('lcd'); });
+  pk.addEventListener('change', () => { dev.pika = pk.checked; store.set('pika', dev.pika); toast(t(dev.pika ? 'toast.pikaOn' : 'toast.pikaOff')); dev.emit('lcd'); });
   const st = $('#p-sticky'); st.checked = stickyMode;
   st.addEventListener('change', () => { stickyMode = st.checked; store.set('sticky', stickyMode); if (!stickyMode) { [...sticky].forEach((k) => { sticky.delete(k); fnRelease(k); }); } });
   const vol = $('#p-vol');
@@ -265,9 +267,9 @@
   dev.on((w) => { if (w === 'param' || w === 'tick' || w === 'load') { if (document.activeElement !== vol) vol.value = dev.s.hwVol; } });
 
   const needPower = async () => { if (!dev.power) { await powerOn(); await new Promise((r) => setTimeout(r, 1900)); } };
-  $('#p-demo-blocks').addEventListener('click', async () => { await needPower(); if (dev.interior) dev.exitInterior(); files.loadDemoBlocks(); dev.running = true; toast('Demo-Blöcke 1–4 geladen – Blockwechsel mit R5'); });
-  $('#p-demo-song').addEventListener('click', async () => { await needPower(); if (dev.interior) dev.exitInterior(); menu.home(); files.playSong(T.demoSong(), 'DEMO-SONG', {}); toast('Demo-Song läuft – OK stoppt die Wiedergabe'); });
-  $('#p-interior').addEventListener('click', async () => { await needPower(); files.startInterior(dev.s.interior.type); toast('Interior-Modus: beliebige Taste beendet ihn'); });
+  $('#p-demo-blocks').addEventListener('click', async () => { await needPower(); if (dev.interior) dev.exitInterior(); files.loadDemoBlocks(); dev.running = true; toast(t('toast.demoBlocks')); });
+  $('#p-demo-song').addEventListener('click', async () => { await needPower(); if (dev.interior) dev.exitInterior(); menu.home(); files.playSong(T.demoSong(), 'DEMO-SONG', {}); toast(t('toast.demoSong')); });
+  $('#p-interior').addEventListener('click', async () => { await needPower(); files.startInterior(dev.s.interior.type); toast(t('toast.interior')); });
 
   /* user voices */
   $('#p-sample').addEventListener('change', async (ev) => {
@@ -280,28 +282,28 @@
       let tnw;
       if (/\.tnw$/i.test(f.name)) {
         tnw = T.parseTNW(ab);
-        if (!tnw.slots.some((s) => s)) throw new Error('Keine Samples in der TNW-Datei gefunden');
+        if (!tnw.slots.some((s) => s)) throw Object.assign(new Error('No samples found in the TNW file'), { code: 'err.noSamples' });
       } else { // one audio file: chromatic, root note C3 = 60
         const s = await synth.decodeFile(ab);
         tnw = { slots: [s].concat(new Array(15).fill(null)), notes: new Array(16).fill(60), alloc: new Array(128).fill(0) };
       }
       await files.setUserVoice(slot, tnw, base);
       await files.storeSampling(base, tnw);
-      toast('„' + base + '“ in User' + (slot + 1) + ' (' + String(slot + 1).padStart(2, '0') + '/16) geladen');
+      toast(t('toast.voiceLoaded', { name: base, n: slot + 1, n2: String(slot + 1).padStart(2, '0') }));
       refreshFiles();
-    } catch (e) { console.error(e); toast('Fehler: ' + (e.message || e)); }
+    } catch (e) { console.error(e); toastErr(e); }
   });
 
   /* virtual SD card */
   const TYPES = [['SONG', 'Songs'], ['ALLB', 'All Blocks'], ['BLCK', 'Current Block'], ['LAYR', 'Current Layer'], ['SETT', 'All Settings'], ['SMPL', 'Samplings']];
   async function refreshFiles() {
     const box = $('#p-files'); const parts = [];
-    for (const [t, label] of TYPES) {
-      const l = await files.list(t);
+    for (const [type, label] of TYPES) {
+      const l = await files.list(type);
       if (!l.length) continue;
-      parts.push('<div class="ty">' + label + '</div>' + l.map((f) => '<div class="f"><span>' + f.name.replace(/[<&>]/g, '') + '</span><button data-t="' + t + '" data-n="' + encodeURIComponent(f.name) + '">Export</button></div>').join(''));
+      parts.push('<div class="ty">' + label + '</div>' + l.map((f) => '<div class="f"><span>' + f.name.replace(/[<&>]/g, '') + '</span><button data-t="' + type + '" data-n="' + encodeURIComponent(f.name) + '">' + t('sd.export') + '</button></div>').join(''));
     }
-    box.innerHTML = parts.join('') || '<i>leer</i>';
+    box.innerHTML = parts.join('') || '<i>' + t('sd.empty') + '</i>';
   }
   $('#p-files').addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
@@ -310,14 +312,25 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       a.download = name + '.' + b.dataset.t.toLowerCase() + '.json'; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    } catch (e) { toast('Fehler: ' + (e.message || e)); }
+    } catch (e) { toastErr(e); }
   });
   $('#p-files-refresh').addEventListener('click', refreshFiles);
   $('#p-import').addEventListener('change', async (ev) => {
     const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
-    try { const r = await files.importJSON(await f.text()); toast('Importiert: ' + r.name); refreshFiles(); } catch (e) { toast('Fehler: ' + (e.message || e)); }
+    try { const r = await files.importJSON(await f.text()); toast(t('toast.imported', { name: r.name })); refreshFiles(); } catch (e) { toastErr(e); }
   });
   booted.then(refreshFiles);
+
+  /* interface language (side panel, tooltips, messages; the device itself stays English) */
+  const langBtns = $$('#panel .lang button');
+  function showLang() {
+    T.i18n.apply();
+    langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === T.i18n.lang)));
+    $('#p-power').textContent = t(dev.power ? 'power.off' : 'power.on');
+  }
+  langBtns.forEach((b) => b.addEventListener('click', () => T.i18n.set(b.dataset.lang)));
+  T.i18n.onChange(() => { showLang(); booted.then(refreshFiles); });
+  showLang();
   let fileRefreshT = 0;
   dev.on((w) => { if (w === 'lcd' || w === 'rec' || w === 'song') { clearTimeout(fileRefreshT); fileRefreshT = setTimeout(refreshFiles, 600); } });
 
@@ -329,7 +342,7 @@
     fill(mo, p.outs); fill(mi, p.ins);
   }
   $('#p-midi').addEventListener('click', async () => {
-    try { await midi.enable(); fillPorts(); toast('Web-MIDI aktiv'); } catch (e) { toast(e.message || String(e)); }
+    try { await midi.enable(); fillPorts(); toast(t('toast.midiOn')); } catch (e) { toastErr(e); }
   });
   dev.on((w) => { if (w === 'midi') fillPorts(); });
   mo.addEventListener('change', () => midi.setOut(mo.value));

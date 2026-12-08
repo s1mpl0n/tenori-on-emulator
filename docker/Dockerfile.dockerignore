@@ -1,0 +1,5 @@
+# Build context is the repository root; only these paths are needed for the image.
+*
+!src/
+!scripts/
+!docker/nginx.conf

@@ -1,210 +1,262 @@
-# TENORI-ON Web-Emulator
+# TENORI-ON Web Emulator
 
-Ein inoffizieller, vollständig im Browser laufender Nachbau des TENORI-ON – mit 16 × 16 LED-Matrix,
-16 Layern, allen sechs Performance-Modi, 16 Blöcken, LCD-Menüs, Song-Recording, Interior-Uhr,
-virtueller SD-Karte, Web-MIDI und User-Voices im TNW-Format. Grundlage sind das *TENORI-ON Manual*
-und der *Quick Guide*; die Erweiterungen der Pika-Blue-Firmware lassen sich optional zuschalten.
+**English** · [Deutsch](README.de.md)
 
-> Fan-Projekt zu Lern- und Archivzwecken, nicht mit Yamaha verbunden. TENORI-ON ist eine Marke der
-> Yamaha Corporation. Es sind keine Original-Samples oder Firmware-Teile enthalten.
+An unofficial recreation of the TENORI-ON that runs entirely in the browser: 16 × 16 LED matrix,
+16 layers, all six performance modes, 16 blocks, LCD menus, song recording, Interior clock,
+a virtual SD card, Web MIDI and user voices in TNW format. It is based on the *TENORI-ON Manual* and
+the *Quick Guide*; the extensions of the Pika Blue firmware can be switched on optionally.
 
-![TENORI-ON Web-Emulator](docs/screenshot.png)
+> Fan project for learning and archival purposes, not affiliated with Yamaha. TENORI-ON is a trademark
+> of Yamaha Corporation. No original samples or firmware code are included.
 
-## Starten
+![TENORI-ON Web Emulator](docs/screenshot.png)
 
-* **Online:** Nach Aktivierung von GitHub Pages läuft der Emulator unter
-  `https://<benutzer>.github.io/<repository>/` (siehe [Veröffentlichen](#veröffentlichen-github-pages)).
-* **Lokal:** `index.html` im Browser öffnen (Chrome, Edge, Firefox, Safari – auch direkt per Doppelklick,
-  ohne Server), **oder** mit `python3 tools/bundle.py` die Ein-Datei-Version `dist/tenori-on-emulator.html` erzeugen.
-* Optional lokal servieren (nötig für Web-MIDI in manchen Browsern):
+## Contents
+
+* [Quick start](#quick-start)
+* [Self-hosting with Docker](#self-hosting-with-docker)
+* [Controls](#controls)
+* [What is emulated](#what-is-emulated)
+* [Sounds and Pika Blue](#sounds-and-pika-blue)
+* [Known limitations](#known-limitations)
+* [Project structure](#project-structure)
+* [Development](#development)
+* [License](#license)
+
+## Quick start
+
+* **Online:** once GitHub Pages is enabled (see [Publishing on GitHub Pages](#publishing-on-github-pages)),
+  the emulator runs at `https://<user>.github.io/<repository>/`.
+* **Locally without a server:** open `src/index.html` in Chrome, Edge, Firefox or Safari (a double-click is enough).
+* **Locally with a server** (recommended for Web MIDI):
+
+  ```bash
+  npm run serve
+  ```
+
+  and open `http://localhost:8000`. Only Node.js is needed, no `npm install`.
+* **Single file:** every [release](../../releases) has `tenori-on-emulator-<version>.html` attached, a
+  self-contained page that can be copied anywhere and opened offline (`npm run build` creates it locally).
+
+Switch the device on with the **STANDBY/ON** switch below it (or just tap the device). Browsers only allow
+audio after this first interaction. The side panel is available in English and German (EN/DE switch at the top);
+the device itself – LCD and menus – is in English, as on the original.
+
+## Self-hosting with Docker
+
+The emulator is a purely static web page. The included image serves it with nginx (unprivileged,
+read-only file system, health check, gzip). All you need is Docker with Docker Compose.
 
 ```bash
-python3 -m http.server 8000
+git clone https://github.com/<user>/<repository>.git tenori-on-emulator
 ```
 
-  und `http://localhost:8000` aufrufen.
-* Zum Einschalten den **STANDBY/ON**-Schalter unter dem Gerät betätigen (oder einfach aufs Gerät tippen).
-  Der Browser erlaubt Ton erst nach dieser ersten Interaktion.
-
-## Auf dem Homeserver (Docker)
-
-Der Emulator ist eine rein statische Webseite. Das mitgelieferte Image liefert sie mit nginx aus
-(ohne Root-Rechte, schreibgeschütztes Dateisystem, Healthcheck, gzip). Nötig sind nur Docker und Docker Compose.
-
 ```bash
-git clone https://github.com/<benutzer>/<repository>.git tenori-on-emulator
-```
-
-```bash
-cd tenori-on-emulator
+cd tenori-on-emulator/docker
 ```
 
 ```bash
 docker compose up -d --build
 ```
 
-Danach im Browser `http://<server-ip>:8080` öffnen. Einen anderen Port stellst du in `docker-compose.yml`
-links bei `ports` ein (z. B. `"8090:8080"`).
+Then open `http://<server-ip>:8080`. To use a different port, change the left-hand side of `ports`
+in `docker/compose.yaml` (e.g. `"8090:8080"`).
 
-**Aktualisieren:**
+**Update:**
 
 ```bash
 git pull && docker compose up -d --build
 ```
 
-**Wo liegen die Daten?** Nicht auf dem Server: Gespeicherte Songs, Blöcke, „Save As Default“ und User-Voices
-landen im Browser des jeweiligen Geräts (IndexedDB). Zwischen Geräten überträgst du sie über
-Export/Import im Seitenpanel. Der Container braucht deshalb kein Volume und kein Backup.
+**Where is the data stored?** Not on the server: saved songs, blocks, *Save As Default* and user voices
+are kept in the browser of each device (IndexedDB). Use export/import in the side panel to move them between
+devices. The container therefore needs no volume and no backup.
 
-**HTTPS und Web-MIDI:** Über `http://<server-ip>` funktioniert alles außer Web-MIDI – Browser bieten MIDI nur
-auf sicheren Seiten an (HTTPS oder `localhost`). Möglichkeiten:
+### HTTPS and Web MIDI
 
-* **Vorhandener Reverse-Proxy** (Nginx Proxy Manager, Traefik, Caddy …): einfach auf `tenori-on:8080`
-  bzw. `<server-ip>:8080` weiterleiten.
-* **Mitgelieferter Caddy** mit eigener lokaler Zertifizierungsstelle: `.env.example` nach `.env` kopieren,
-  dort `TENORI_HOST` auf IP oder Hostnamen des Servers setzen, dann
+Everything works over `http://<server-ip>` except Web MIDI: browsers only offer MIDI on secure pages
+(HTTPS or `localhost`). Options:
+
+* **An existing reverse proxy** (Nginx Proxy Manager, Traefik, Caddy …): forward to `tenori-on:8080`
+  or `<server-ip>:8080`.
+* **The included Caddy** with its own local certificate authority: create `docker/.env` containing
+  `TENORI_HOST=<IP or host name of the server>`, then run inside `docker/`
 
   ```bash
-  docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+  docker compose -f compose.yaml -f compose.https.yaml up -d --build
   ```
 
-  und `https://<TENORI_HOST>:8443` öffnen. Damit der Browser nicht warnt, das Root-Zertifikat von Caddy
-  exportieren und auf den Geräten als vertrauenswürdig installieren:
+  and open `https://<TENORI_HOST>:8443`. To avoid certificate warnings, export Caddy's root certificate and
+  install it as trusted on your devices:
 
   ```bash
   docker cp tenori-on-caddy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt
   ```
 
-* **Nur zum Ausprobieren in Chrome:** unter `chrome://flags/#unsafely-treat-insecure-origin-as-secure`
-  die Adresse `http://<server-ip>:8080` eintragen.
+* **Just for trying it out in Chrome:** add `http://<server-ip>:8080` under
+  `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
 
-## Bedienung
+Web MIDI is available in Chromium-based browsers and Firefox, not in Safari.
 
-| Hardware | Maus / Touch | Tastatur |
+## Controls
+
+| Hardware | Mouse / touch | Keyboard |
 |---|---|---|
-| LED-Matrix | klicken, halten, ziehen; Multitouch | – |
-| L1–L5 | gedrückt halten (Shift-/Rechtsklick oder Panel-Option „einrasten“) | `1`–`5` halten |
-| R1–R5 | wie oben | `6`–`0` halten |
-| CLEAR | kurz = Layer, 1 s = alle Blöcke | `Entf` / `⌫` |
-| OK / CANCEL | Tasten unter der Matrix | `Enter`/`Leertaste` / `Esc` |
-| Jog-Dial | Mausrad über Dial oder LCD, vertikal ziehen | `↑` `↓` (`←` `→`) |
-| Namenseingabe | Jog + OK | direkt tippen, `⌫`, `Enter` |
+| LED matrix | click, hold, drag; multi-touch | – |
+| L1–L5 | hold (Shift-click / right-click, or the "latch" option in the panel) | hold `1`–`5` |
+| R1–R5 | as above | hold `6`–`0` |
+| CLEAR | tap = layer, hold 1 s = all blocks | `Delete` / `Backspace` |
+| OK / CANCEL | buttons below the matrix | `Enter` / `Space`, `Esc` |
+| Jog dial | mouse wheel over the dial or LCD, drag vertically | `↑` `↓` (`←` `→`) |
+| Name entry | jog dial + OK | type directly, `Backspace`, `Enter` |
 
-## Umgesetzt (nach Manual)
+## What is emulated
 
-**Performance-Modi** – Layer 1–7 *Score* (Lauflicht, Halten > Push-Sensitivity setzt/entfernt Noten, Loop-Indikator,
-Neupositionierung im Stopp), 8–11 *Random* (Licht wandert zwischen bis zu 64 Punkten, Rotation per Kreisgeste mit
-L4, Doppeltipp/Halten stoppt), 12–13 *Draw* (Fingerbewegungen werden in ¼-Schritt-Quantisierung als Loop aufgezeichnet),
-14 *Bounce* (Fallhöhe = Wiederholintervall, Ton am Boden), 15 *Push* (Halten > 1 s rastet ein, Blockwechsel triggert neu),
-16 *Solo* (Zeilenhöhe = Wiederholrate, Quantize, Wischen ändert die Tonhöhe).
+Everything follows the TENORI-ON Manual; page references are given in the source code.
 
-**Funktionstasten** – L1 Instrument (256 Voices: 253 Presets, 14 Drumkits, 3 User-Voices), L2 Sound Length,
-L3 Octave, L4 Loop Point / Rotation, L5 Loop Speed, R1 Layer, R2 Tempo, R3 Transpose, R4 Volume (alle Layer),
-R5 Block inkl. Kopieren über die drei Helligkeitsstufen.
+**Performance modes** – layers 1–7 *Score* (running light, holding longer than the push sensitivity sets or
+removes notes, loop indicator, repositioning while stopped), 8–11 *Random* (the light travels between up to
+64 points, rotation by a circular gesture with L4, double tap / hold stops it), 12–13 *Draw* (finger movements
+are recorded as a loop, quantised to ¼ step), 14 *Bounce* (drop height = repeat interval, sound at the bottom),
+15 *Push* (holding longer than 1 s latches, block changes retrigger), 16 *Solo* (row = repeat rate,
+quantize, swiping changes the pitch).
 
-**LCD & Menüs** – Statusanzeige (Layer/Modus, Block, Instrument, Uhrzeit, START/STOP) und alle neun Hauptmenüs:
+**Function buttons** – L1 Instrument (256 voices: 253 presets, 14 drum kits, 3 user voices), L2 Sound Length,
+L3 Octave, L4 Loop Point / Rotation, L5 Loop Speed, R1 Layer, R2 Tempo, R3 Transpose, R4 Volume (all layers),
+R5 Block including copying via the three brightness levels.
+
+**LCD and menus** – status display (layer/mode, block, instrument, time, START/STOP) and all nine main menus:
 1 Play (Hardware Volume, Master Tempo/Scale/Transpose/Loop Speed/Loop Point, Reset Loop Timing, Mute),
-2 Layer (Instrument, Volume, Loop Speed, Sound Length, Panpot, Animation), 3 Edit (Block/Layer kopieren und löschen,
-Clear/Reset All Blocks, jeweils mit UNDO), 4 Preference (Quantize, Push Sensitivity, Master Tuning, Local Control,
+2 Layer (Instrument, Volume, Loop Speed, Sound Length, Panpot, Animation), 3 Edit (copy and clear block/layer,
+Clear/Reset All Blocks, each with UNDO), 4 Preference (Quantize, Push Sensitivity, Master Tuning, Local Control,
 Synchronize, Loop Indicator), 5 File (Song, All Blocks, Current Block, Current Layer, All Settings, Samplings –
-Load/Save/Rename/Delete/Info, Überschreib-Abfrage, Namenseingabe), 6 Effect (Reverb/Chorus Typ + Parameter),
-7 Interior (Start, Typ, Saver, Zeitsignal, Alarm, eigene Signal-/Alarm-Blöcke, Clock Adjust), 8 System
+Load/Save/Rename/Delete/Info, overwrite confirmation, name entry), 6 Effect (reverb/chorus type and parameter),
+7 Interior (Start, Type, Saver, Time Signal, Alarm, custom signal/alarm blocks, Clock Adjust), 8 System
 (Save As Default, SD Format, Owner Name, Version Check, Factory Reset), 9 Recording.
 
-**Interior-Modus** – Uhr auf der Matrix (Stunden/Minuten als Ziffern, Sekundenpunkt auf den 60 Randtasten,
-sich ausdehnendes Quadrat), Demo-Song bzw. zufällige Songs der SD-Karte, Kombination Uhr + Song, Bildschirmschoner
-(Interior / Power Save) nach einstellbarer Zeit, stündliches Zeitsignal (8 s) und Alarm (48 s).
+**Interior mode** – clock on the matrix (hours/minutes as digits, a seconds dot running around the 60 edge LEDs,
+an expanding square), demo song or random songs from the SD card, clock + song combined, screen saver
+(Interior / Power Save) after an adjustable time, hourly time signal (8 s) and alarm (48 s).
 
-**Song-Recording** – Alle LED-, Funktions- und CLEAR-Bedienungen werden in Echtzeit aufgezeichnet und
-originalgetreu wiedergegeben; der Demo-Song ist selbst so eine Aufnahme.
+**Song recording** – every LED, function button and CLEAR action is recorded in real time and played back
+faithfully; the demo song is such a recording itself.
 
-**Speicher** – „Save As Default“ (Blöcke und Layer-Einstellungen) und automatische Sicherung
-(Preferences, Effekte, Interior, Owner Name) wie in der Backup-Tabelle des Manuals; virtuelle SD-Karte in IndexedDB
-mit JSON-Export/-Import.
+**Memory** – *Save As Default* (blocks and layer settings) and automatic backup (preferences, effects, Interior,
+owner name) as listed in the backup table of the manual; virtual SD card in IndexedDB with JSON export/import.
 
-**MIDI** – Web-MIDI-Out (Layer = Kanal, Noten, Clock, Start/Stop), MIDI-In spielt die interne Klangerzeugung
-(inkl. Volume/Pan/Programmwechsel) und dient als Clock-Quelle im SLAVE-Betrieb.
+**MIDI** – Web MIDI out (layer = channel, notes, clock, start/stop); MIDI in plays the internal tone generator
+(including volume, pan and program change) and serves as the clock source in SLAVE mode.
 
-## Klänge und Pika Blue
+All factory defaults (voices, animations, volume 96, tempo 75, HALL1 reverb, alarm 00:00 …) match the
+tables on pages 39–41 of the manual.
 
-Für die internen TENORI-ON-Voices gibt es keine frei verfügbaren Aufnahmen – auch Pika Blue stellt keine
-bereit. Alle 253 Voices und 14 Drumkits werden deshalb anhand ihrer Namen und Kategorien des Manuals
-synthetisch nachempfunden (FM, Modal-/Mallet-Synthese, Karplus-Strong, Chip-Wellen, Pads mit Filter-/LFO-Verläufen,
-Drum-Synthese) und mit Hall/Chorus nach den Effekt-Typen des Geräts versehen. Sie klingen „im Geist“ des Originals,
-aber nicht identisch.
+## Sounds and Pika Blue
 
-Von Pika Blue übernommen:
+There are no freely available recordings of the internal TENORI-ON voices, and Pika Blue does not provide any
+either. All 253 voices and 14 drum kits are therefore synthesised from their names and categories in the
+manual (FM, modal/mallet synthesis, Karplus-Strong, chip waveforms, pads with filter/LFO movement, drum synthesis)
+and run through reverb/chorus modelled on the device's effect types. They sound *in the spirit* of the original,
+not identical to it.
 
-* **TNW-Format** der User-Voices (Dekodierung inkl. Korrekturtabelle, 16 Slots, Grundton je Slot und
-  Tasten-→Slot-Zuordnung). Der Import ist bit-genau gegen den Encoder des Pika-Blue Voice Managers getestet.
-  Eigene `.tnw`-Dateien lassen sich so direkt in User1–3 laden.
-* **Firmware-Erweiterungen** (Schalter im Seitenpanel): zusätzliche Skalen, erweiterte Loop-Speeds (¼ … 16)
-  und zusätzliche Animationsformen.
+Taken from Pika Blue:
 
-## Bekannte Grenzen
+* **TNW format** of the user voices (decoding including the correction table, 16 slots, root note per slot and
+  key → slot allocation). The sample correction table comes from the Pika Blue Voice Manager, and the importer
+  is tested bit-exact against its encoder, so your own `.tnw` files can be loaded straight into User1–3.
+* **Firmware extensions** (switch in the side panel): additional scales, extended loop speeds (¼ … 16) and
+  additional animation shapes.
 
-* Klangfarben sind Annäherungen (siehe oben); Master Tuning wirkt wie am Original nicht auf User-Voices.
-* Dateien der virtuellen SD-Karte verwenden ein eigenes JSON-Format; originale `.tns`/Block-Dateien vom Gerät
-  können nicht gelesen werden (nur `.tnw` wird importiert).
-* Die Rückseite des Geräts (durchscheinende LEDs) wird nicht dargestellt.
-* In Hintergrund-Tabs drosseln Browser Timer; ein Worker-Takt hält den Sequencer trotzdem stabil.
+## Known limitations
 
-## Aufbau
+* Voices are approximations (see above); as on the original, Master Tuning does not affect user voices.
+* Files on the virtual SD card use their own JSON format; original `.tns`/block files from the device cannot be
+  read (only `.tnw` is imported).
+* The back of the device (LEDs shining through) is not shown.
+* Browsers throttle timers in background tabs; a worker-based clock keeps the sequencer stable anyway.
 
-| Datei | Inhalt |
-|---|---|
-| `js/data.js` | Voice-Liste, Skalen, Werkseinstellungen, LCD-Fonts |
-| `js/synth.js` | Audio-Engine (Offline-Rendering + Echtzeit-Synthese, Drumkits, Effekte, TNW-Decoder) |
-| `js/core.js` | Sequencer, sechs Modi, Blöcke, Funktionstasten, LED-Animationen, Interior-Uhr |
-| `js/lcd.js` | 122 × 32 Punkt-LCD |
-| `js/menu.js` | Menüsystem (Jog-Dial, OK/CANCEL) |
-| `js/files.js` | SD-Karte, Backup, Recording/Wiedergabe, Interior, Demo |
-| `js/midi.js` | Web-MIDI |
-| `js/ui.js`, `css/tenori.css`, `index.html` | Gehäuse, Eingabe, Seitenpanel |
-| `tools/bundle.py` | baut die Ein-Datei-Version |
-| `Dockerfile`, `docker-compose*.yml`, `docker/` | Container (nginx) und optionales HTTPS über Caddy |
-| `tests/` | Node-Test (Menüs, Sequencer) und Playwright-Smoke-Test |
+## Project structure
 
-Debug-Zugriff in der Browser-Konsole: `tenori.dev`, `tenori.synth`, `tenori.files`, `tenori.menu`.
+```
+├── src/                  the emulator – open src/index.html
+│   ├── index.html        device markup and side panel
+│   ├── css/tenori.css    housing, LEDs, panel
+│   └── js/
+│       ├── data.js       voice list, scales, factory defaults, LCD fonts
+│       ├── i18n.js       interface texts (English / German)
+│       ├── synth.js      audio engine (offline rendering + realtime synthesis, drum kits, effects, TNW decoder)
+│       ├── core.js       sequencer, six modes, blocks, function buttons, LED animations, Interior clock
+│       ├── lcd.js        122 × 32 dot LCD
+│       ├── menu.js       menu system (jog dial, OK/CANCEL)
+│       ├── files.js      SD card, backup, recording/playback, Interior mode, demo material
+│       ├── midi.js       Web MIDI
+│       └── ui.js         rendering, pointer/touch/keyboard input, side panel
+├── docker/               Dockerfile, nginx config, Compose files, optional Caddy (HTTPS)
+├── scripts/              build.js (single-file version), serve.js (local server)
+├── tests/                Node tests (menus, sequencer, interface texts) and Playwright smoke test
+├── docs/                 screenshot
+└── .github/workflows/    CI tests, GitHub Pages deployment, releases
+```
 
-## Entwicklung
+For debugging, the browser console exposes `tenori.dev`, `tenori.synth`, `tenori.files` and `tenori.menu`.
 
-Der Emulator ist reines HTML/CSS/JavaScript ohne Build-Schritt und ohne Laufzeit-Abhängigkeiten.
+## Development
+
+The emulator is plain HTML/CSS/JavaScript with no build step and no runtime dependencies. The scripts are
+classic `<script>` files sharing the `window.TNR` namespace, so `src/index.html` also works from `file://`.
 
 ```bash
 npm test
 ```
 
-prüft ohne Browser alle Menüseiten, Funktionstasten-Anzeigen und den Sequencer (nur Node nötig).
+checks every menu page, every function button display, the sequencer and the interface texts without a browser (Node.js only).
 
 ```bash
 npm install && npx playwright install chromium && npm run test:browser
 ```
 
-startet einen Smoke-Test in Chromium (alle Modi, Menüs, Speichern, Recording, Demo-Song, Interior,
-keine Konsolenfehler).
+runs a smoke test in Chromium (all modes, menus, saving, recording, demo song, Interior mode, no console errors).
 
 ```bash
 npm run build
 ```
 
-erzeugt die Ein-Datei-Version `dist/tenori-on-emulator.html`.
+creates the single-file version `dist/tenori-on-emulator.html`.
 
-Bei jedem Push laufen über GitHub Actions (`.github/workflows/test.yml`) beide Tests, der Test der
-Ein-Datei-Version und ein Test gegen den gebauten Docker-Container.
+On every push, GitHub Actions (`.github/workflows/test.yml`) runs both tests, tests the single-file version and
+the built Docker container.
 
-## Veröffentlichen (GitHub Pages)
+### Contributing
 
-Der Workflow `.github/workflows/pages.yml` veröffentlicht den Emulator bei jedem Push auf `main`.
-Einmalig unter *Settings → Pages → Build and deployment → Source* „GitHub Actions“ auswählen.
-Die Ein-Datei-Version liegt danach zusätzlich unter `…/dist/tenori-on-emulator.html`.
+Issues and pull requests are welcome. Please run `npm test` and `npm run test:browser` before submitting.
+New interface texts go into `src/js/i18n.js` in both languages.
 
-## Lizenz
+### Releasing
 
-Code unter der [MIT-Lizenz](LICENSE). TENORI-ON ist eine Marke der Yamaha Corporation; dieses Projekt ist
-weder mit Yamaha verbunden noch von Yamaha unterstützt.
+Changes are listed in [CHANGELOG.md](CHANGELOG.md). For a new version: raise the version in `package.json`,
+`package-lock.json` and `T.VERSION` in `src/js/data.js` (`npm test` checks that they match), add a section to
+the changelog, commit, then tag and push:
 
-## Quellen
+```bash
+git tag -a v0.1.1 -m "Version 0.1.1" && git push origin main v0.1.1
+```
 
-* TENORI-ON Manual und Quick Guide (Yamaha)
-* Pika Blue – TENORI-ON Firmware-Erweiterungen und User Voice Manager: <https://www.pika.blue>
+The workflow `.github/workflows/release.yml` then creates the GitHub release with the changelog section as
+notes and the single-file version attached.
+
+### Publishing on GitHub Pages
+
+The workflow `.github/workflows/pages.yml` publishes the emulator on every push to `main`. Enable it once under
+*Settings → Pages → Build and deployment → Source* by selecting "GitHub Actions". The single-file version is then
+also available at `…/dist/tenori-on-emulator.html`.
+
+## License
+
+Code under the [MIT License](LICENSE). TENORI-ON is a trademark of Yamaha Corporation; this project is neither
+affiliated with nor endorsed by Yamaha.
+
+## Sources
+
+* TENORI-ON Manual and Quick Guide (Yamaha)
+* Pika Blue – TENORI-ON firmware extensions and User Voice Manager: <https://www.pika.blue>
+  (TNW format, correction table, descriptions of the firmware extensions). Many thanks!

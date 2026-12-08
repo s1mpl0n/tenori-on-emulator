@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>TENORI-ON Web Emulator</title>
+  <meta name="description" content="Unofficial browser emulator of the TENORI-ON: 16×16 LED matrix, 16 layers, six performance modes, 16 blocks, LCD menus, song recording, Interior clock.">
+  <link rel="stylesheet" href="css/tenori.css">
+</head>
+<body data-body="o">
+  <main id="stage">
+    <div id="device" aria-label="TENORI-ON">
+      <div class="spk spk-l"></div><div class="spk spk-r"></div>
+      <button class="rb" id="b-clear" style="left:50.2%;top:7.4%" data-i18n-title="tip.clear" title="CLEAR – tap: clear the layer, hold 1 s: clear everything (Delete / Backspace)"></button>
+      <span class="lab" style="left:50.2%;top:9.7%">CLEAR</span>
+
+      <button class="rb fn" data-fn="L1" style="left:7%;top:17.2%" data-i18n-title="tip.L1" title="L1 – Instrument (key 1)"></button><span class="lab" style="left:7%;top:19.4%">L1</span>
+      <button class="rb fn" data-fn="L2" style="left:7%;top:25.2%" data-i18n-title="tip.L2" title="L2 – Sound Length (key 2)"></button><span class="lab" style="left:7%;top:27.4%">L2</span>
+      <button class="rb fn" data-fn="L3" style="left:7%;top:33.3%" data-i18n-title="tip.L3" title="L3 – Octave (key 3)"></button><span class="lab" style="left:7%;top:35.5%">L3</span>
+      <button class="rb fn" data-fn="L4" style="left:7%;top:41.3%" data-i18n-title="tip.L4" title="L4 – Loop Point / Rotation (key 4)"></button><span class="lab" style="left:7%;top:43.5%">L4</span>
+      <button class="rb fn" data-fn="L5" style="left:7%;top:49.4%" data-i18n-title="tip.L5" title="L5 – Loop Speed (key 5)"></button><span class="lab" style="left:7%;top:51.6%">L5</span>
+
+      <button class="rb fn" data-fn="R1" style="left:93%;top:17.2%" data-i18n-title="tip.R1" title="R1 – Layer (key 6)"></button><span class="lab" style="left:93%;top:19.4%">R1</span>
+      <button class="rb fn" data-fn="R2" style="left:93%;top:25.2%" data-i18n-title="tip.R2" title="R2 – Tempo (key 7)"></button><span class="lab" style="left:93%;top:27.4%">R2</span>
+      <button class="rb fn" data-fn="R3" style="left:93%;top:33.3%" data-i18n-title="tip.R3" title="R3 – Transpose (key 8)"></button><span class="lab" style="left:93%;top:35.5%">R3</span>
+      <button class="rb fn" data-fn="R4" style="left:93%;top:41.3%" data-i18n-title="tip.R4" title="R4 – Volume (key 9)"></button><span class="lab" style="left:93%;top:43.5%">R4</span>
+      <button class="rb fn" data-fn="R5" style="left:93%;top:49.4%" data-i18n-title="tip.R5" title="R5 – Block, copy (key 0)"></button><span class="lab" style="left:93%;top:51.6%">R5</span>
+
+      <div id="mwrap"><canvas id="matrix" data-i18n-aria="aria.matrix" aria-label="LED matrix 16×16"></canvas></div>
+
+      <div id="jog" data-i18n-title="tip.jog" title="Jog dial – mouse wheel, drag or arrow keys"><div class="wheel"></div></div>
+      <div id="lcdb"><canvas id="lcd" width="488" height="128" aria-label="LCD"></canvas></div>
+      <button class="rb small" id="b-ok" style="left:68%;top:90.2%" data-i18n-title="tip.ok" title="OK (Enter / Space)"></button><span class="lab side" style="left:70.6%;top:89.2%">OK</span>
+      <button class="rb small" id="b-cancel" style="left:78.4%;top:90.2%" data-i18n-title="tip.cancel" title="CANCEL (Esc)"></button><span class="lab side" style="left:81%;top:89.2%">CANCEL</span>
+      <div id="hint" data-i18n="hint">Tap to power on</div>
+    </div>
+    <div id="edge">
+      <span class="port"><i class="jack"></i>DC IN 12V</span>
+      <span class="sw-wrap">STANDBY <button id="power" title="STANDBY/ON" aria-pressed="false"><i></i></button> ON</span>
+      <span class="port"><i class="din"></i>MIDI</span>
+      <span class="port"><i class="jack"></i>PHONES</span>
+    </div>
+  </main>
+
+  <aside id="panel">
+    <header>
+      <div class="lang" role="group" data-i18n-aria="lang.label" aria-label="Language">
+        <button type="button" data-lang="en">EN</button><button type="button" data-lang="de">DE</button>
+      </div>
+      <h1>TENORI-ON <span data-i18n="panel.name">Web Emulator</span></h1>
+      <p class="sub" data-i18n="panel.sub">16 × 16 LED matrix · 16 layers · 6 modes · 16 blocks</p>
+    </header>
+
+    <section>
+      <h2 data-i18n="sec.device">Device</h2>
+      <div class="row">
+        <button id="p-power" class="big">Power on</button>
+        <label class="inline"><span data-i18n="vol">Volume</span> <input type="range" id="p-vol" min="0" max="127" value="96"></label>
+      </div>
+      <div class="row">
+        <span data-i18n="body">Body:</span>
+        <label class="inline"><input type="radio" name="body" value="o" checked> <span data-i18n="body.o">TNR-O (magnesium)</span></label>
+        <label class="inline"><input type="radio" name="body" value="w"> <span data-i18n="body.w">TNR-W (white)</span></label>
+      </div>
+      <label class="check"><input type="checkbox" id="p-pika"> <span data-i18n-html="pika"><b>Pika Blue firmware extensions</b><br><small>extra scales (HarmMinor, MelMinor, Bebop, Blues6/9, WholeTone), loop speeds ¼ … 16 and new animation shapes</small></span></label>
+      <label class="check"><input type="checkbox" id="p-sticky"> <span data-i18n-html="sticky"><b>Latch function buttons</b><br><small>for mouse use: a click holds an L/R button down until the next click (or use Shift-click / right-click)</small></span></label>
+    </section>
+
+    <section>
+      <h2 data-i18n="sec.demo">Demo</h2>
+      <div class="row">
+        <button id="p-demo-blocks" data-i18n="demo.blocks">Load demo blocks</button>
+        <button id="p-demo-song" data-i18n="demo.song">Play demo song</button>
+        <button id="p-interior" data-i18n="demo.interior">Interior / clock</button>
+      </div>
+    </section>
+
+    <section>
+      <h2 data-i18n="sec.voices">User voices (01/16 – 03/16)</h2>
+      <div class="row">
+        <select id="p-slot"><option value="0">User1 (01/16)</option><option value="1">User2 (02/16)</option><option value="2">User3 (03/16)</option></select>
+        <label class="file"><span data-i18n="voices.load">Load sample …</span><input type="file" id="p-sample" accept=".tnw,.TNW,audio/*,.wav,.aif,.aiff,.mp3,.ogg,.flac"></label>
+      </div>
+      <p class="note" data-i18n-html="voices.note"><b>.TNW</b> files (User Voice Manager / Pika Blue format) are decoded into 16 individual samples. A single audio file is played chromatically (root note C3, max. 0.97 s as on the original). Then pick voice 01/16–03/16 with <b>L1</b>; the <i>Chromatic</i> scale works best for sample sets.</p>
+    </section>
+
+    <section>
+      <h2 data-i18n="sec.sd">Virtual SD card</h2>
+      <div id="p-files" class="files">–</div>
+      <div class="row">
+        <button id="p-files-refresh" data-i18n="sd.refresh">Refresh</button>
+        <label class="file"><span data-i18n="sd.import">Import file …</span><input type="file" id="p-import" accept=".json,application/json"></label>
+      </div>
+      <p class="note" data-i18n-html="sd.note">Save, load, rename and delete work as on the original via <i>Main menu → 5 File menu</i>. Here the files can be exported and imported as JSON.</p>
+    </section>
+
+    <section>
+      <h2>MIDI</h2>
+      <div class="row"><button id="p-midi" data-i18n="midi.enable">Enable Web MIDI</button></div>
+      <div class="row">
+        <label class="inline">Out <select id="p-midi-out" disabled><option value="">—</option></select></label>
+        <label class="inline">In <select id="p-midi-in" disabled><option value="">—</option></select></label>
+      </div>
+      <p class="note" data-i18n-html="midi.note">Layers 1–16 = MIDI channels 1–16. MIDI clock slave via <i>Preference menu → Synchronize → SLAVE</i>.</p>
+    </section>
+
+    <section>
+      <h2 data-i18n="sec.help">Controls</h2>
+      <table class="keys">
+        <tr><td data-i18n="help.matrix">LED matrix</td><td data-i18n-html="help.matrix.v">Click / tap, hold, drag (multi-touch supported)</td></tr>
+        <tr><td>L1–L5 / R1–R5</td><td data-i18n-html="help.fn.v">Hold keys <kbd>1</kbd>–<kbd>5</kbd> / <kbd>6</kbd>–<kbd>0</kbd> while pressing LEDs</td></tr>
+        <tr><td>CLEAR</td><td data-i18n-html="help.clear.v"><kbd>Del</kbd> / <kbd>⌫</kbd> (hold 1 s = all blocks)</td></tr>
+        <tr><td>OK / CANCEL</td><td data-i18n-html="help.okc.v"><kbd>Enter</kbd> or <kbd>Space</kbd> / <kbd>Esc</kbd></td></tr>
+        <tr><td data-i18n="help.jog">Jog dial</td><td data-i18n-html="help.jog.v">Mouse wheel over dial/LCD, drag, <kbd>↑</kbd><kbd>↓</kbd></td></tr>
+        <tr><td data-i18n="help.menu">Main menu</td><td data-i18n="help.menu.v">Turn the jog dial, then OK</td></tr>
+      </table>
+      <details>
+        <summary data-i18n="help.fnbuttons">Function buttons</summary>
+        <table class="keys">
+          <tr><td>L1</td><td data-i18n="help.L1">Instrument (256 voices: row = group, column = voice)</td></tr>
+          <tr><td>L2</td><td data-i18n="help.L2">Sound Length (50 ms … 9.99 s)</td></tr>
+          <tr><td>L3</td><td data-i18n="help.L3">Octave (−5 … +5)</td></tr>
+          <tr><td>L4</td><td data-i18n="help.L4">Score: loop start (upper half) / end (lower half) · Random: rotation by a circular gesture</td></tr>
+          <tr><td>L5</td><td data-i18n="help.L5">Loop Speed</td></tr>
+          <tr><td>R1</td><td data-i18n="help.R1">Select layer (bottom row = layer 1)</td></tr>
+          <tr><td>R2</td><td data-i18n="help.R2">Tempo · R3 Transpose · R4 volume per layer</td></tr>
+          <tr><td>R5</td><td data-i18n="help.R5">Select block; press the current column again: bright = copy layer, brighter = copy block</td></tr>
+        </table>
+      </details>
+      <details>
+        <summary data-i18n="help.modes">The six modes</summary>
+        <table class="keys">
+          <tr><td data-i18n="help.l1-7">Layers 1–7</td><td data-i18n-html="help.score"><b>Score</b> – running-light sequencer, holding sets/removes notes</td></tr>
+          <tr><td data-i18n="help.l8-11">Layers 8–11</td><td data-i18n-html="help.random"><b>Random</b> – the light jumps between the points you set</td></tr>
+          <tr><td data-i18n="help.l12-13">Layers 12–13</td><td data-i18n-html="help.draw"><b>Draw</b> – finger movements are recorded as a loop</td></tr>
+          <tr><td data-i18n="help.l14">Layer 14</td><td data-i18n-html="help.bounce"><b>Bounce</b> – lights fall and sound when they hit the bottom</td></tr>
+          <tr><td data-i18n="help.l15">Layer 15</td><td data-i18n-html="help.push"><b>Push</b> – holding (&gt; 1 s) keeps notes sounding</td></tr>
+          <tr><td data-i18n="help.l16">Layer 16</td><td data-i18n-html="help.solo"><b>Solo</b> – height of the key = repeat rate</td></tr>
+        </table>
+      </details>
+    </section>
+
+    <footer>
+      <p data-i18n-html="footer"><b>Unofficial fan project</b> for learning and archival purposes, not affiliated with Yamaha. TENORI-ON is a trademark of Yamaha Corporation. All sounds are synthesised in the browser; no original samples are included. Pika Blue extensions follow the public descriptions on pika.blue.</p>
+    </footer>
+  </aside>
+
+  <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/synth.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/lcd.js"></script>
+  <script src="js/menu.js"></script>
+  <script src="js/files.js"></script>
+  <script src="js/midi.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

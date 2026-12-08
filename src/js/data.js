@@ -7,6 +7,9 @@
 window.TNR = window.TNR || {};
 
 (function (T) {
+  /* Emulator version – keep in sync with package.json (checked by tests/menu-test.js) */
+  T.VERSION = '0.1.1';
+
   /* ------------------------------------------------------------------ */
   /* Performance modes per layer (layer 1..16 -> index 0..15)            */
   T.MODE_OF_LAYER = ['Score', 'Score', 'Score', 'Score', 'Score', 'Score', 'Score',

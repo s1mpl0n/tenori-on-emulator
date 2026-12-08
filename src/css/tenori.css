@@ -129,6 +129,11 @@ body.on #hint { opacity: 0; }
 #panel header h1 { margin: 0; font-size: 22px; letter-spacing: 0.18em; font-weight: 300; }
 #panel header h1 span { font-size: 13px; letter-spacing: 0.06em; color: #9aa3ab; font-weight: 400; margin-left: 6px; }
 #panel .sub { margin: 4px 0 0; color: #8c949b; font-size: 12.5px; }
+#panel .lang { float: right; display: flex; margin-top: 2px; }
+#panel .lang button { padding: 2px 8px; font-size: 11.5px; border-radius: 0; color: #9aa3ab; }
+#panel .lang button:first-child { border-radius: 6px 0 0 6px; }
+#panel .lang button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+#panel .lang button[aria-pressed="true"] { background: #3a4048; color: #fff; }
 #panel section { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
 #panel h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.16em; color: #8fb8e0; font-weight: 600; }
 #panel .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0; }

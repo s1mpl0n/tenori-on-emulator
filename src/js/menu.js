@@ -150,7 +150,7 @@
       L.clear();
       const d = this.dev;
       if (!d.power) return;
-      if (d.startup && performance.now() - d.startup < 1800) { L.logo(29, 2); L.text(9, 14, 'WEB EMULATOR'); L.text(36, 24, 'Ver 1.00'); return; }
+      if (d.startup && performance.now() - d.startup < 1800) { L.logo(29, 2); L.text(9, 14, 'WEB EMULATOR'); { const v = 'Ver ' + T.VERSION; L.text(61 - v.length * 3, 24, v); } return; }
       if (d.interior) { this.drawInterior(L); return; }
       const p = this.page;
       if (p) { p.draw(L); return; }
@@ -435,7 +435,7 @@
         { label: 'Save As Default', page: () => this.confirm('Save As Default', () => { f.saveDefault(); this.pop(); this.msg(['', '', '   Completed!']); }) },
         { label: 'SD Format', page: () => this.confirm('SD Format', () => { this.pop(); this.run(f.format(), 'Formatting...'); }, 'Are you sure?') },
         { label: 'Owner Name', page: () => new NamePage(this, 'Owner Name', d.s.owner === 'No Name' ? '' : d.s.owner, (n) => { d.s.owner = n; f.autoBackup(); }) },
-        { label: 'Version Check', page: () => new MsgPage(this, ['Version Check', ' Web Emulator 1.00', ' Pika Blue ext.: ' + (d.pika ? 'ON' : 'OFF'), ' 2026'], 0) },
+        { label: 'Version Check', page: () => new MsgPage(this, ['Version Check', ' Web Emulator ' + T.VERSION, ' Pika Blue: ' + (d.pika ? 'ON' : 'OFF'), ' 2026'], 0) },
         { label: 'Factory Reset', page: () => this.confirm('Factory Reset', () => { this.home(); f.factoryReset(); }, 'Are you sure?') },
       ]);
     }
