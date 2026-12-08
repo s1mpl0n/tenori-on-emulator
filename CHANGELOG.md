@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- GitHub Actions updated to their Node 24 versions (checkout v7, setup-node v7, configure-pages v6,
+  upload-pages-artifact v5, deploy-pages v5); CI runs on Node.js 24.
+
 ## [0.1.1] – 2026-12-08
 
 ### Added
@@ -40,5 +46,6 @@ First public version: TENORI-ON emulator with 16 × 16 LED matrix, 16 layers, al
 optional Pika Blue firmware extensions, plus tests and GitHub workflows. (Its `package.json` still carried
 the placeholder version 1.0.0.)
 
+[Unreleased]: ../../compare/v0.1.1...HEAD
 [0.1.1]: ../../compare/v0.1.0...v0.1.1
 [0.1.0]: ../../releases/tag/v0.1.0
