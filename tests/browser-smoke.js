@@ -1,0 +1,83 @@
+// Browser smoke test (Playwright/Chromium): power on, all six modes, function buttons,
+// menus, file save, recording, demo song, Interior mode. Fails on console errors.
+//   npm install && npx playwright install chromium && npm run test:browser
+'use strict';
+const path = require('path');
+const { chromium } = require('playwright');
+const url = 'file://' + path.resolve(__dirname, '..', process.argv[2] || 'index.html');
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errs = [];
+  p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  p.on('pageerror', (e) => errs.push(e.message));
+  const fails = [];
+  const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? '  ' + JSON.stringify(info) : '')); if (!ok) fails.push(name); };
+  const ev = (f) => p.evaluate(f);
+
+  await p.goto(url);
+  await p.click('#power'); await p.waitForTimeout(2200);
+  check('power on', await ev(() => tenori.dev.power && tenori.synth.ctx.state === 'running'));
+  const box = await p.locator('#matrix').boundingBox();
+  const cell = (x, y) => ({ x: box.x + (x + 0.5) * box.width / 16, y: box.y + (15 - y + 0.5) * box.height / 16 });
+  const tap = async (x, y, ms = 60) => { const c = cell(x, y); await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up(); };
+  const key = async (k, ms = 40) => { await p.keyboard.down(k); await p.waitForTimeout(ms); await p.keyboard.up(k); };
+  const layer = async (l) => { await p.keyboard.down('Digit6'); await tap(3, l); await p.keyboard.up('Digit6'); };
+
+  // Score: hold > push sensitivity sets notes
+  for (const [x, y] of [[0, 0], [4, 7], [8, 11]]) await tap(x, y, 220);
+  check('score notes', (await ev(() => [...tenori.dev.L(0).grid].filter(Boolean).length)) === 3);
+  // L1 + LED selects an instrument
+  await p.keyboard.down('Digit1'); await tap(4, 2); await p.keyboard.up('Digit1');
+  check('L1 instrument', (await ev(() => tenori.dev.s.lc[0].voice)) === 36);
+  // Bounce
+  await layer(13); await tap(2, 8); await tap(6, 12);
+  check('bounce', (await ev(() => tenori.dev.L(13).balls.filter(Boolean).length)) === 2);
+  // Random
+  await layer(7); for (const [x, y] of [[2, 2], [12, 4], [8, 13]]) await tap(x, y, 250);
+  check('random points', (await ev(() => tenori.dev.L(7).pts.length)) === 3);
+  // Draw
+  await layer(11);
+  { const a = cell(1, 3), c = cell(12, 12); await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(c.x, c.y, { steps: 12 }); await p.mouse.up(); }
+  check('draw events', (await ev(() => tenori.dev.L(11).ev.length)) > 3);
+  // Push latch
+  await layer(14); await tap(5, 8, 1200);
+  check('push latch', (await ev(() => tenori.dev.L(14).latch.length)) === 1);
+  // Solo
+  await layer(15);
+  { const a = cell(7, 12); await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); }
+  check('audio output', (await ev(() => tenori.synth.level())) > 0.001);
+  // Menus: Main menu -> 5 File menu -> All Blocks -> Save
+  await key('ArrowDown');
+  check('main menu', (await ev(() => tenori.menu.page && tenori.menu.page.title)) === '[Main menu]');
+  for (let i = 0; i < 4; i++) await key('ArrowDown');
+  await key('Enter'); await key('ArrowDown'); await key('Enter'); await key('ArrowDown'); await key('Enter');
+  await p.waitForTimeout(300); await key('Enter'); await p.waitForTimeout(800);
+  check('file save', (await ev(() => tenori.files.list('ALLB').then((l) => l.length))) >= 2);
+  for (let i = 0; i < 6; i++) await key('Escape');
+  await p.waitForTimeout(1200); await key('Escape');
+  // R5 block switch
+  await p.keyboard.down('Digit0'); await tap(1, 5); await p.keyboard.up('Digit0');
+  check('block switch', (await ev(() => tenori.dev.s.curBlock)) === 1);
+  // Recording
+  await ev(() => tenori.files.startRecording());
+  await tap(3, 9); await p.waitForTimeout(400); await key('Enter'); await p.waitForTimeout(200);
+  check('recording stop', (await ev(() => tenori.menu.page && tenori.menu.page.title)) === 'Save this Song?');
+  await key('Enter'); await p.waitForTimeout(400); await key('Enter'); await p.waitForTimeout(900);
+  check('song saved', (await ev(() => tenori.files.list('SONG').then((l) => l.length))) >= 2);
+  // Demo song
+  await p.click('#p-demo-song'); await p.waitForTimeout(11500);
+  check('demo song', await ev(() => tenori.dev.songPlaying && tenori.dev.s.curBlock === 1));
+  await key('Enter'); await p.waitForTimeout(200);
+  check('demo stop', await ev(() => !tenori.dev.songPlaying));
+  // Interior
+  await ev(() => tenori.files.startInterior('Clock+Song(DEMO)')); await p.waitForTimeout(2500);
+  await tap(0, 0); await p.waitForTimeout(300);
+  check('interior exit', await ev(() => tenori.dev.interior === null));
+
+  check('no console errors', errs.length === 0, errs);
+  await browser.close();
+  console.log(fails.length ? `${fails.length} check(s) failed` : 'all checks passed');
+  process.exit(fails.length ? 1 : 0);
+})();

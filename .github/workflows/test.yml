@@ -1,0 +1,24 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - name: Menüs und Sequencer (Node)
+        run: npm test
+      - name: Browser-Smoke-Test (index.html)
+        run: npm run test:browser
+      - name: Ein-Datei-Build bauen und testen
+        run: |
+          npm run build
+          node tests/browser-smoke.js dist/tenori-on-emulator.html

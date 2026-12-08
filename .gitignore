@@ -1,0 +1,8 @@
+node_modules/
+dist/
+_site/
+test-results/
+playwright-report/
+*.zip
+.DS_Store
+Thumbs.db

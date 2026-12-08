@@ -1,0 +1,16 @@
+{
+  "name": "tenori-on-web-emulator",
+  "version": "1.0.0",
+  "description": "Inoffizieller Browser-Emulator des TENORI-ON (16x16 LED-Matrix, 16 Layer, 6 Modi, LCD-Menüs)",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node tests/menu-test.js",
+    "test:browser": "node tests/browser-smoke.js",
+    "build": "python3 tools/bundle.py",
+    "serve": "python3 -m http.server 8000"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}
