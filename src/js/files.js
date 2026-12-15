@@ -167,12 +167,14 @@
 
   /* ================================================================== */
   class Files {
-    constructor(dev) {
-      this.dev = dev; dev.files = this; this.store = new Store();
+    // opts.headless: song playback only (audio export) – no SD card, no Interior timer
+    constructor(dev, opts) {
+      opts = opts || {};
+      this.dev = dev; dev.files = this; this.store = opts.headless ? null : new Store();
       this.play = null; this.rec = null; this.signal = null; this.signals = {};
       this.userData = [null, null, null];
       this.lastAuto = '';
-      this.timer = setInterval(() => this.tick(), 500);
+      if (!opts.headless) this.timer = setInterval(() => this.tick(), 500);
       dev.inputFilter = (e) => this.filter(e);
       dev.on((w) => { if (w === 'power' && dev.power) this.applyUserSlots(); });
     }
@@ -317,6 +319,10 @@
     }
     async storeSampling(name, tnw) { await this.store.put(this.key('SMPL', name), { data: { name, tnw }, date: Date.now() }); }
     /* export / import (JSON) */
+    async read(type, name) {
+      const rec = await this.store.get(this.key(type, name)); if (!rec) throw new Error('File not found');
+      return rec.data;
+    }
     async exportFile(type, name) {
       const rec = await this.store.get(this.key(type, name)); if (!rec) throw new Error('File not found');
       return JSON.stringify({ format: 'tenori-on-web-emulator', version: 1, type, name, data: rec.data }, jsonReplacer);
@@ -339,7 +345,7 @@
       const d = this.dev;
       d.fnStack = []; d.fnState = {}; if (d.menu) d.menu.fnPg = null;
       d.press.clear();
-      d.rt.forEach((r) => { r.held.forEach((h) => { if (h.timer) clearTimeout(h.timer); }); });
+      d.rt.forEach((r) => { r.held.forEach((h) => { if (h.timer) d.clk.clear(h.timer); }); });
       d.rt[15].solo.clear(); d.rt[14].held.forEach((e) => d.releaseNote(e.h, d.synth.now())); d.rt[14].held.clear();
       d.rt.forEach((r, l) => { if (l !== 14) r.held.clear(); });
     }
@@ -350,14 +356,14 @@
       this.releaseInputs();
       this.applyFull(song.init, true);
       d.resetTiming(); d.running = song.run !== false; d.nextTick = d.synth.now() + 0.06;
-      this.play = { song, name, owner: song.owner || '', t0: performance.now() + 60, i: 0, onEnd: o.onEnd, interior: !!o.interior };
+      this.play = { song, name, owner: song.owner || '', t0: this.dev.clk.now() + 60, i: 0, onEnd: o.onEnd, interior: !!o.interior };
       d.songPlaying = true;
       if (!o.interior && d.menu) d.menu.songPage(this.play);
       d.emit('song');
     }
     poll() {
       const p = this.play; if (!p || this.signal) return;
-      const el = performance.now() - p.t0, ev = p.song.ev;
+      const el = this.dev.clk.now() - p.t0, ev = p.song.ev;
       while (p.i < ev.length && ev[p.i][0] <= el) { this.dev.input(Object.assign({}, ev[p.i][1]), true); if (this.play !== p) return; p.i++; }
       if (p.i >= ev.length && el >= p.song.dur) { if (p.onEnd) { this.stopSong(true); p.onEnd(); } else this.stopSong(); }
     }
@@ -375,8 +381,8 @@
       d.emit('lcd');
     }
     elapsed() {
-      const t0 = this.rec ? this.rec.t0 : this.play ? this.play.t0 : performance.now();
-      const s = Math.max(0, Math.floor((performance.now() - t0) / 1000));
+      const t0 = this.rec ? this.rec.t0 : this.play ? this.play.t0 : this.dev.clk.now();
+      const s = Math.max(0, Math.floor((this.dev.clk.now() - t0) / 1000));
       return p2(Math.floor(s / 3600)) + ':' + p2(Math.floor(s / 60) % 60) + ':' + p2(s % 60);
     }
 
@@ -384,12 +390,12 @@
     startRecording() {
       const d = this.dev; if (this.play || this.rec) return;
       d.resetTiming(); d.running = true; d.nextTick = d.synth.now() + 0.03;
-      this.rec = { t0: performance.now(), init: snapFull(d.s), ev: [] };
+      this.rec = { t0: this.dev.clk.now(), init: snapFull(d.s), ev: [] };
       d.recording = true;
       d.onInput = (e) => {
         if (!(e.t === 'led' || e.t === 'fn' || e.t === 'clear' || (e.t === 'jog' && d.fn))) return;
         const c = {}; ['t', 'a', 'x', 'y', 'fx', 'fy', 'id', 'k', 'd'].forEach((k) => { if (e[k] !== undefined) c[k] = e[k]; });
-        this.rec.ev.push([Math.round(performance.now() - this.rec.t0), c]);
+        this.rec.ev.push([Math.round(this.dev.clk.now() - this.rec.t0), c]);
         if (this.rec.ev.length >= MAX_EVENTS) setTimeout(() => this.stopRecording(), 0);
       };
       d.emit('rec');
@@ -397,7 +403,7 @@
     stopRecording() {
       const r = this.rec, d = this.dev; if (!r) return;
       this.rec = null; d.recording = false; d.onInput = null;
-      const song = { owner: d.s.owner, init: r.init, run: true, ev: r.ev, dur: Math.round(performance.now() - r.t0) };
+      const song = { owner: d.s.owner, init: r.init, run: true, ev: r.ev, dur: Math.round(this.dev.clk.now() - r.t0) };
       d.emit('rec');
       if (d.menu) d.menu.askSaveSong(song);
     }
@@ -449,7 +455,7 @@
     playSignal(kind, sec) {
       const d = this.dev; this.endSignal(true);
       const b = this.signals[kind] || signalBlock(kind);
-      const sg = { kind, until: performance.now() + sec * 1000, snap: snapFull(d.s), run: d.running, hadSong: !!this.play };
+      const sg = { kind, until: this.dev.clk.now() + sec * 1000, snap: snapFull(d.s), run: d.running, hadSong: !!this.play };
       this.stopSong(true);
       d.synth.allOff(); d.pushStopAll(14);
       const s = d.s;
@@ -470,7 +476,7 @@
     /* ---------------- housekeeping (2x per second) ---------------- */
     tick() {
       const d = this.dev; if (!d.power) return;
-      const it = d.s.interior, now = performance.now();
+      const it = d.s.interior, now = this.dev.clk.now();
       if (this.signal && now >= this.signal.until) this.endSignal();
       if (!d.interior && !this.rec && !this.play && it.saver !== 'OFF' && !d.fn && !d.press.size && now - d.lastInput > it.saverTime * 60000) {
         this.startInterior(it.saver === 'Interior' ? it.type : 'PowerSave');

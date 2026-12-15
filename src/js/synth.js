@@ -564,7 +564,10 @@
   /* ================================================================== */
   /* The live synth                                                      */
   class Synth {
-    constructor() {
+    // opts.context: an OfflineAudioContext to render into (audio export);
+    // opts.now: its time source in seconds, used instead of ctx.currentTime.
+    constructor(opts) {
+      this.opts = opts || {};
       this.ctx = null; this.cache = new Map(); this.cacheMax = 320;
       this.active = []; this.maxPoly = 32; this.tuneCents = 0;
       this.user = [null, null, null]; // {bufs[16], notes[16], alloc[128]}
@@ -572,12 +575,12 @@
       this.warmQ = []; this.warmBusy = false;
     }
     get ready() { return !!this.ctx; }
-    now() { return this.ctx ? this.ctx.currentTime : 0; }
+    now() { return this.ctx ? (this.opts.now ? this.opts.now() : this.ctx.currentTime) : 0; }
 
     init() {
-      if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
+      if (this.ctx) { if (!this.opts.context && this.ctx.state !== 'running') this.ctx.resume(); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
-      const c = this.ctx = new AC({ latencyHint: 'interactive' });
+      const c = this.ctx = this.opts.context || new AC({ latencyHint: 'interactive' });
       this.bus = c.createGain();
       this.master = c.createGain(); this.master.gain.value = 0.6;
       this.limiter = c.createDynamicsCompressor();
@@ -680,7 +683,7 @@
       return b;
     }
     prewarm(voice, notes) {
-      if (!this.ctx) return;
+      if (!this.ctx || this.opts.context) return; // offline: buffers are rendered on first use
       const [, eng, p] = T.VOICES[voice];
       if (eng === 'synth' || eng === 'evolve' || eng === 'user') return;
       const keys = new Set();

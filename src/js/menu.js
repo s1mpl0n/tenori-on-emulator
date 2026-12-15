@@ -62,16 +62,16 @@
 
   class MsgPage {
     constructor(m, lines, ms, then) { this.m = m; this.lines = lines; this.ms = ms; this.then = then; }
-    enter() { if (this.ms) this.tm = setTimeout(() => this.done(), this.ms); }
-    done() { clearTimeout(this.tm); if (this.m.page === this) { this.m.pop(); if (this.then) this.then(); } }
+    enter() { if (this.ms) this.tm = this.m.dev.clk.set(() => this.done(), this.ms); }
+    done() { this.m.dev.clk.clear(this.tm); if (this.m.page === this) { this.m.pop(); if (this.then) this.then(); } }
     draw(L) { this.lines.forEach((s, i) => { if (s) (i === 0 ? L.title(s) : L.text(6, i * 8, s)); }); }
     jog() {} ok() { this.done(); } cancel() { this.done(); }
   }
 
   class UndoPage {
     constructor(m, undo) { this.m = m; this.undo = undo; this.isUndo = true; }
-    enter() { this.tm = setTimeout(() => { if (this.m.page === this) this.m.pop(); }, 15000); }
-    exit() { clearTimeout(this.tm); }
+    enter() { this.tm = this.m.dev.clk.set(() => { if (this.m.page === this) this.m.pop(); }, 15000); }
+    exit() { this.m.dev.clk.clear(this.tm); }
     draw(L) { L.title(''); L.text(46, 12, 'UNDO?', true); }
     jog() {} ok() { this.undo(); this.m.pop(); this.m.push(new MsgPage(this.m, ['', '', '   Undo completed'], 900)); }
     cancel() { this.m.pop(); }
@@ -150,7 +150,7 @@
       L.clear();
       const d = this.dev;
       if (!d.power) return;
-      if (d.startup && performance.now() - d.startup < 1800) { L.logo(29, 2); L.text(9, 14, 'WEB EMULATOR'); { const v = 'Ver ' + T.VERSION; L.text(61 - v.length * 3, 24, v); } return; }
+      if (d.startup && d.clk.now() - d.startup < 1800) { L.logo(29, 2); L.text(9, 14, 'WEB EMULATOR'); { const v = 'Ver ' + T.VERSION; L.text(61 - v.length * 3, 24, v); } return; }
       if (d.interior) { this.drawInterior(L); return; }
       const p = this.page;
       if (p) { p.draw(L); return; }

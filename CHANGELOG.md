@@ -7,12 +7,19 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Audio export: songs on the virtual SD card can be saved as WAV files (44.1 kHz, 16 bit, stereo) with the
+  new **WAV** button in the side panel. A second, invisible device replays the song into an
+  `OfflineAudioContext`, driven by a virtual clock: faster than real time, without dropouts, and independent
+  of the device on screen. Songs up to 10 minutes; the reverb tail is kept, trailing silence is cut.
 - App icon: favicon, home-screen icon for iOS and Android and a web app manifest (linked over http(s) only);
   the single-file version carries the icons inline. `npm run icons` regenerates them.
 - "Use of AI" section in the README: how the project is developed with Claude and how AI-assisted
   commits are marked.
 
 ### Changed
+- The SD card list in the side panel labels the JSON download as **JSON**.
+- Device, file and menu timing goes through an exchangeable clock (`T.REAL_CLOCK`), so the sequencer can
+  also run on virtual time.
 - Maintainer (s1mpl0n) named in `LICENSE` and `package.json`.
 - GitHub Actions updated to their Node 24 versions (checkout v7, setup-node v7, configure-pages v6,
   upload-pages-artifact v5, deploy-pages v5); CI runs on Node.js 24.

@@ -143,6 +143,12 @@ an expanding square), demo song or random songs from the SD card, clock + song c
 **Song recording** – every LED, function button and CLEAR action is recorded in real time and played back
 faithfully; the demo song is such a recording itself.
 
+**Audio export** – the **WAV** button next to a song in the side panel (*Virtual SD card*) renders it as a WAV
+file (44.1 kHz, 16 bit, stereo). An invisible second device replays the song on virtual time into an
+`OfflineAudioContext`, so the export is faster than real time and free of dropouts; the device on screen keeps
+playing. Songs up to 10 minutes; the reverb tail is kept. To export blocks, record them as a song first
+(*Main menu → 9 Recording menu*).
+
 **Memory** – *Save As Default* (blocks and layer settings) and automatic backup (preferences, effects, Interior,
 owner name) as listed in the backup table of the manual; virtual SD card in IndexedDB with JSON export/import.
 
@@ -175,6 +181,9 @@ Taken from Pika Blue:
   read (only `.tnw` is imported).
 * The back of the device (LEDs shining through) is not shown.
 * Browsers throttle timers in background tabs; a worker-based clock keeps the sequencer stable anyway.
+* The audio export renders songs only (max. 10 minutes). Random mode and the voices with random components
+  sound slightly different on every playback, so the file is not a bit-exact copy of what was heard while
+  recording.
 
 ## Project structure
 
@@ -192,6 +201,7 @@ Taken from Pika Blue:
 │       ├── lcd.js        122 × 32 dot LCD
 │       ├── menu.js       menu system (jog dial, OK/CANCEL)
 │       ├── files.js      SD card, backup, recording/playback, Interior mode, demo material
+│       ├── audio-export.js  song → WAV (headless device, virtual clock, OfflineAudioContext)
 │       ├── midi.js       Web MIDI
 │       └── ui.js         rendering, pointer/touch/keyboard input, side panel
 ├── docker/               Dockerfile, nginx config, Compose files, optional Caddy (HTTPS)
@@ -218,7 +228,8 @@ checks every menu page, every function button display, the sequencer and the int
 npm install && npx playwright install chromium && npm run test:browser
 ```
 
-runs a smoke test in Chromium (all modes, menus, saving, recording, demo song, Interior mode, no console errors).
+runs a smoke test in Chromium (all modes, menus, saving, recording, WAV export, demo song, Interior mode, no
+console errors).
 
 ```bash
 npm run build

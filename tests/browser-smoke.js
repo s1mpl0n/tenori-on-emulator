@@ -1,5 +1,5 @@
 // Browser smoke test (Playwright/Chromium): power on, all six modes, function buttons,
-// menus, file save, recording, demo song, Interior mode. Fails on console errors.
+// menus, file save, recording, WAV export, demo song, Interior mode. Fails on console errors.
 //   npm install && npx playwright install chromium && npm run test:browser
 //   node tests/browser-smoke.js dist/tenori-on-emulator.html   (single-file build)
 //   node tests/browser-smoke.js http://localhost:8080/         (running Docker container)
@@ -18,7 +18,7 @@ const url = /^https?:\/\//.test(arg) ? arg : 'file://' + path.resolve(__dirname,
   p.on('pageerror', (e) => errs.push(e.message));
   const fails = [];
   const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? '  ' + JSON.stringify(info) : '')); if (!ok) fails.push(name); };
-  const ev = (f) => p.evaluate(f);
+  const ev = (f, arg) => p.evaluate(f, arg);
 
   await p.goto(url);
   await p.click('#power'); await p.waitForTimeout(2200);
@@ -64,12 +64,37 @@ const url = /^https?:\/\//.test(arg) ? arg : 'file://' + path.resolve(__dirname,
   // R5 block switch
   await p.keyboard.down('Digit0'); await tap(1, 5); await p.keyboard.up('Digit0');
   check('block switch', (await ev(() => tenori.dev.s.curBlock)) === 1);
-  // Recording
+  // Recording: a short tap, a held note, R2 + jog (tempo)
   await ev(() => tenori.files.startRecording());
-  await tap(3, 9); await p.waitForTimeout(400); await key('Enter'); await p.waitForTimeout(200);
+  await tap(3, 9); await tap(9, 4, 230);
+  await p.keyboard.down('Digit7'); await key('ArrowDown', 30); await key('ArrowDown', 30); await p.keyboard.up('Digit7');
+  await p.waitForTimeout(400); await key('Enter'); await p.waitForTimeout(200);
   check('recording stop', (await ev(() => tenori.menu.page && tenori.menu.page.title)) === 'Save this Song?');
+  const recState = await ev(() => JSON.stringify(tenori.T._ser.snapFull(tenori.dev.s), tenori.T._ser.jsonReplacer));
   await key('Enter'); await p.waitForTimeout(400); await key('Enter'); await p.waitForTimeout(900);
   check('song saved', (await ev(() => tenori.files.list('SONG').then((l) => l.length))) >= 2);
+  // WAV export from the side panel: valid 44.1 kHz / 16-bit stereo file, as long as the song, not silent
+  {
+    const btn = '#p-files button[data-wav]:not([data-wav="DEMO-SONG"])';
+    await p.waitForSelector(btn);
+    const name = decodeURIComponent(await p.getAttribute(btn, 'data-wav'));
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), p.click(btn)]);
+    const buf = require('fs').readFileSync(await dl.path());
+    const dur = await ev((n) => tenori.files.read('SONG', n).then((s) => s.dur), name);
+    let peak = 0; for (let i = 44; i + 1 < buf.length; i += 2) peak = Math.max(peak, Math.abs(buf.readInt16LE(i)));
+    const w = { file: dl.suggestedFilename(), riff: buf.toString('latin1', 0, 4) + buf.toString('latin1', 8, 12), fmt: buf.readUInt16LE(20), ch: buf.readUInt16LE(22), sr: buf.readUInt32LE(24), bits: buf.readUInt16LE(34),
+      seconds: +(buf.readUInt32LE(40) / 4 / 44100).toFixed(2), song: dur / 1000, peak: +(peak / 32768).toFixed(3) };
+    check('wav export', w.file === name + '.wav' && w.riff === 'RIFFWAVE' && w.fmt === 1 && w.ch === 2 && w.sr === 44100 && w.bits === 16
+      && buf.readUInt32LE(40) === buf.length - 44 && w.seconds >= w.song && w.seconds < w.song + 5 && w.peak > 0.01, w);
+    // the export replays the song on a headless device: it must end where the recording ended,
+    // with and without OfflineAudioContext.suspend() (Firefox schedules everything up front)
+    const replay = await ev(async (n) => {
+      const T = tenori.T, song = await tenori.files.read('SONG', n), out = [];
+      for (const noSuspend of [false, true]) out.push(JSON.stringify(T._ser.snapFull((await T.AudioExport.renderSong(song, tenori, { noSuspend })).device.s), T._ser.jsonReplacer));
+      return out;
+    }, name);
+    check('wav replay state', replay[0] === recState && replay[1] === recState);
+  }
   // Demo song
   await p.click('#p-demo-song'); await p.waitForTimeout(11500);
   check('demo song', await ev(() => tenori.dev.songPlaying && tenori.dev.s.curBlock === 1));

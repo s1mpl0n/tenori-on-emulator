@@ -24,7 +24,7 @@
   let toastT = 0;
   const toast = (msg) => { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2600); };
   const t = T.i18n.t;
-  const toastErr = (e) => toast(t('toast.error', { msg: e.code ? t(e.code) : (e.message || e) }));
+  const toastErr = (e) => toast(t('toast.error', { msg: e.code ? t(e.code, e.vars) : (e.message || e) }));
 
   /* ------------------------------------------------------------------ */
   /* boot & power                                                         */
@@ -302,22 +302,53 @@
 
   /* virtual SD card */
   const TYPES = [['SONG', 'Songs'], ['ALLB', 'All Blocks'], ['BLCK', 'Current Block'], ['LAYR', 'Current Layer'], ['SETT', 'All Settings'], ['SMPL', 'Samplings']];
+  let wavBusy = null; // { name, label } while a song is rendered to WAV
   async function refreshFiles() {
     const box = $('#p-files'); const parts = [];
     for (const [type, label] of TYPES) {
       const l = await files.list(type);
       if (!l.length) continue;
-      parts.push('<div class="ty">' + label + '</div>' + l.map((f) => '<div class="f"><span>' + f.name.replace(/[<&>]/g, '') + '</span><button data-t="' + type + '" data-n="' + encodeURIComponent(f.name) + '">' + t('sd.export') + '</button></div>').join(''));
+      parts.push('<div class="ty">' + label + '</div>' + l.map((f) => {
+        const n = encodeURIComponent(f.name);
+        const wav = type !== 'SONG' ? '' : wavBusy && wavBusy.name === f.name
+          ? '<button data-wav="' + n + '" disabled>' + wavBusy.label + '</button>'
+          : '<button data-wav="' + n + '" title="' + t('sd.wav.tip') + '">WAV</button>';
+        return '<div class="f"><span>' + f.name.replace(/[<&>]/g, '') + '</span><span class="b">' + wav
+          + '<button data-t="' + type + '" data-n="' + n + '" title="' + t('sd.export.tip') + '">' + t('sd.export') + '</button></span></div>';
+      }).join(''));
     }
     box.innerHTML = parts.join('') || '<i>' + t('sd.empty') + '</i>';
   }
+  const download = (blob, name) => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  };
+  // songs as audio: rendered offline by a second, headless device (js/audio-export.js)
+  async function exportWav(name) {
+    if (wavBusy) { toast(t('toast.wavBusy')); return; }
+    const show = (label) => {
+      wavBusy.label = label;
+      const b = $('#p-files button[data-wav="' + encodeURIComponent(name) + '"]');
+      if (b) { b.disabled = true; b.textContent = label; }
+    };
+    wavBusy = { name, label: '…' }; show('…');
+    toast(t('toast.wavStart', { name }));
+    try {
+      const song = await files.read('SONG', name);
+      const r = await T.AudioExport.songToWav(song, { synth, dev, files }, { onProgress: (f) => show(Math.floor(f * 100) + ' %') });
+      download(r.blob, name + '.wav');
+      const s = Math.round(r.seconds);
+      toast(t('toast.wavDone', { name: name + '.wav', len: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }));
+    } catch (e) { console.error(e); toastErr(e); }
+    wavBusy = null; refreshFiles();
+  }
   $('#p-files').addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.wav) { exportWav(decodeURIComponent(b.dataset.wav)); return; }
     try {
       const name = decodeURIComponent(b.dataset.n), json = await files.exportFile(b.dataset.t, name);
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-      a.download = name + '.' + b.dataset.t.toLowerCase() + '.json'; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      download(new Blob([json], { type: 'application/json' }), name + '.' + b.dataset.t.toLowerCase() + '.json');
     } catch (e) { toastErr(e); }
   });
   $('#p-files-refresh').addEventListener('click', refreshFiles);

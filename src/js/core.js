@@ -71,8 +71,20 @@
   T.defaultState = defaultState;
 
   /* ================================================================== */
+  // performance.now()-based time source with timers; see Device(synth, { clock })
+  T.REAL_CLOCK = {
+    now: () => performance.now(),
+    set: (fn, ms) => setTimeout(fn, ms),
+    clear: (h) => clearTimeout(h),
+  };
+
   class Device {
-    constructor(synth) {
+    // opts.clock: time source and timers (default: the real clock). The audio export
+    // passes a virtual clock to run a second, headless device faster than real time.
+    constructor(synth, opts) {
+      opts = opts || {};
+      this.clk = opts.clock || T.REAL_CLOCK;
+      this.headless = !!opts.headless; // no LED output: visual stamps are dropped
       this.synth = synth;
       this.s = defaultState();
       this.pika = false;          // Pika Blue firmware extensions
@@ -84,7 +96,7 @@
       this.stamps = []; this.vq = [];
       this.fnStack = []; this.fnState = {};
       this.press = new Map();      // pointer id -> press info
-      this.lastInput = performance.now();
+      this.lastInput = this.clk.now();
       this.listeners = [];
       this.midiOut = null;
       this.overlay = null;        // transient full-matrix animation (clear, startup)
@@ -101,7 +113,7 @@
     mode(l) { return T.MODE_OF_LAYER[l === undefined ? this.s.curLayer : l]; }
     scaleNotes() { return T.SCALES[this.s.scale] || T.SCALES.Ionian; }
     secPerClock() { return 60 / (this.s.tempo * PPQ); }
-    audioToPerf(t) { return performance.now() + (t - this.synth.now()) * 1000; }
+    audioToPerf(t) { return this.clk.now() + (t - this.synth.now()) * 1000; }
 
     resetRuntime() {
       this.rt = Array.from({ length: 16 }, () => ({
@@ -119,7 +131,7 @@
       this.applyAll();
       this.nextTick = this.synth.now() + 0.05;
       this.resetTiming();
-      this.startup = performance.now();
+      this.startup = this.clk.now();
       this.prewarmAll();
       this.emit('power');
     }
@@ -313,11 +325,11 @@
       if (r.latched.has(key)) { const e = r.latched.get(key); this.releaseNote(e.h, this.synth.now()); r.latched.delete(key); const L = this.L(l); L.latch = L.latch.filter((p) => p.x !== x || p.y !== y); return; }
       if (r.latched.size + r.held.size >= 64) return;
       const h = this.play(l, x, x, y, this.synth.now(), { gate: null, noAnim: true });
-      r.held.set(id, { x, y, t0: performance.now(), h });
+      r.held.set(id, { x, y, t0: this.clk.now(), h });
     }
     pushEnd(l, id) {
       const r = this.rt[l], e = r.held.get(id); if (!e) return; r.held.delete(id);
-      if (performance.now() - e.t0 >= LATCH_MS) {
+      if (this.clk.now() - e.t0 >= LATCH_MS) {
         const key = e.x + ',' + e.y; r.latched.set(key, e); this.L(l).latch.push({ x: e.x, y: e.y });
       } else this.releaseNote(e.h, this.synth.now());
     }
@@ -326,7 +338,7 @@
       r.latched.forEach((e) => this.releaseNote(e.h, now)); r.latched.clear();
       for (const p of this.L(l).latch) {
         const h = this.play(l, p.x, p.x, p.y, now, { gate: null, noAnim: true });
-        r.latched.set(p.x + ',' + p.y, { x: p.x, y: p.y, t0: performance.now() - LATCH_MS * 2, h });
+        r.latched.set(p.x + ',' + p.y, { x: p.x, y: p.y, t0: this.clk.now() - LATCH_MS * 2, h });
       }
     }
     pushStopAll(l) { const r = this.rt[l], now = this.synth.now(); r.latched.forEach((e) => this.releaseNote(e.h, now)); r.held.forEach((e) => this.releaseNote(e.h, now)); r.latched.clear(); r.held.clear(); }
@@ -362,11 +374,13 @@
       });
     }
     soloFlash(l, x, y, t) {
+      if (this.headless) return;
       const t0 = this.audioToPerf(t);
       for (let yy = y; yy < 16; yy++) this.stamps.push({ t: t0 + (yy - y) * 22, cells: [I(x, yy)], lv: 1 - (yy - y) * 0.03, l });
     }
 
     /* ------------------------- animation ------------------------- */
+    runVq(nowMs) { if (this.vq.length) { const keep = []; for (const q of this.vq) { if (q.t <= nowMs) q.fn(); else keep.push(q); } this.vq = keep; } }
     vqPush(t, fn) { this.vq.push({ t: this.audioToPerf(t), fn }); }
     ring(type, cx, cy, r) {
       const out = [], add = (x, y) => { if (x >= 0 && x < 16 && y >= 0 && y < 16) out.push(I(x, y)); };
@@ -389,6 +403,7 @@
       return out;
     }
     animate(l, x, y, t) {
+      if (this.headless) return;
       const a = this.s.lc[l].anim, t0 = this.audioToPerf(t), RING = 42;
       this.stamps.push({ t: t0, cells: [I(x, y)], lv: 1, l });
       if (a.type === 'Simple' || a.dir === 'None' || T.MODE_OF_LAYER[l] === 'Bounce') return;
@@ -403,7 +418,7 @@
       const m = T.MODE_OF_LAYER[l];
       return (m === 'Score' || m === 'Random') ? true : l === this.s.curLayer;
     }
-    flashAll(kind) { this.overlay = { kind, t0: performance.now() }; }
+    flashAll(kind) { this.overlay = { kind, t0: this.clk.now() }; }
 
     /* ------------------------- block ops ------------------------- */
     switchBlock(b) {
@@ -443,7 +458,7 @@
     /* Input – every physical action goes through here (also recorded)      */
     input(e, fromSong) {
       if (!this.power) return;
-      this.lastInput = performance.now();
+      this.lastInput = this.clk.now();
       if (this.interior && !fromSong) { // any operation leaves Interior / Power Save mode
         this.exitInterior();
         if (e.t === 'led' && e.a === 'down') this.swallowId = e.id;
@@ -466,12 +481,12 @@
 
     /* ------------------------- CLEAR ------------------------- */
     clearDown() {
-      this.clearT0 = performance.now();
-      clearTimeout(this.clearTimer);
-      this.clearTimer = setTimeout(() => { this.clearAll(); this.pushStopAll(14); this.flashAll('clearAll'); this.clearLong = true; this.emit('clear'); }, 1000);
+      this.clearT0 = this.clk.now();
+      this.clk.clear(this.clearTimer);
+      this.clearTimer = this.clk.set(() => { this.clearAll(); this.pushStopAll(14); this.flashAll('clearAll'); this.clearLong = true; this.emit('clear'); }, 1000);
     }
     clearUp() {
-      clearTimeout(this.clearTimer);
+      this.clk.clear(this.clearTimer);
       if (this.clearLong) { this.clearLong = false; return; }
       this.clearLayer(this.s.curLayer); this.flashAll('clear'); if (this.menu) this.menu.cancelUndo(); this.emit('clear');
     }
@@ -526,21 +541,21 @@
     preview(l) { if (this.synth.ready) { this.play(l, 7, 7, 7, this.synth.now(), { gate: 0.3, noAnim: true }); } }
     rotGesture(e) {
       const st = this.fnState.rot, l = this.s.curLayer; if (!st) return;
-      const now = performance.now();
+      const now = this.clk.now();
       if (e.a === 'down') {
         const last = st.taps[st.taps.length - 1];
         if (last && now - last.t < 400 && last.x === e.x && last.y === e.y) { this.stopRotation(l); st.taps = []; return; }
         st.taps.push({ t: now, x: e.x, y: e.y }); st.samples = [];
-        st.holdTimer = setTimeout(() => { if (st.samples.length < 3) this.stopRotation(l); }, 700);
+        st.holdTimer = this.clk.set(() => { if (st.samples.length < 3) this.stopRotation(l); }, 700);
       }
-      if (e.a === 'up') { clearTimeout(st.holdTimer); return; }
+      if (e.a === 'up') { this.clk.clear(st.holdTimer); return; }
       const pts = this.L(l).pts; if (pts.length < 2) return;
       let cx = 0, cy = 0; pts.forEach((p) => { cx += p.x; cy += p.y; }); cx /= pts.length; cy /= pts.length;
       const ang = Math.atan2(e.fy - cy, e.fx - cx);
       const s = st.samples;
       if (s.length) { let d = ang - s[s.length - 1].a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; s.push({ t: now, a0: ang, a: s[s.length - 1].a + d }); }
       else s.push({ t: now, a0: ang, a: 0 });
-      if (s.length > 2) clearTimeout(st.holdTimer);
+      if (s.length > 2) this.clk.clear(st.holdTimer);
       while (s.length > 2 && now - s[0].t > 600) s.shift();
       const tot = s[s.length - 1].a - s[0].a, dt = (s[s.length - 1].t - s[0].t) / 1000;
       if (Math.abs(tot) > Math.PI / 3 && dt > 0.08) {
@@ -566,16 +581,16 @@
       const x = e.x, y = e.y;
       switch (m) {
         case 'Score': case 'Random': {
-          const endHold = () => { const h = r.held.get(e.id); if (h) { clearTimeout(h.timer); r.held.delete(e.id); } };
+          const endHold = () => { const h = r.held.get(e.id); if (h) { this.clk.clear(h.timer); r.held.delete(e.id); } };
           if (e.a === 'up') { endHold(); return; }
           endHold();
           if (m === 'Random' && this.s.lc[l].rot.dir) { // rotation active: a long press stops it
-            r.held.set(e.id, { timer: setTimeout(() => this.stopRotation(l), Math.max(400, this.s.pushSens * 3)) });
+            r.held.set(e.id, { timer: this.clk.set(() => this.stopRotation(l), Math.max(400, this.s.pushSens * 3)) });
             return;
           }
           this.play(l, y, x, y, now, { noAnim: false });
           if (m === 'Score' && !this.running && e.a === 'down') { r.col = x - 1 < L0(this, l) ? this.L(l).end : x - 1; r.vis = x; }
-          const timer = setTimeout(() => this.toggleNote(l, x, y), this.s.pushSens);
+          const timer = this.clk.set(() => this.toggleNote(l, x, y), this.s.pushSens);
           r.held.set(e.id, { timer });
           return;
         }
@@ -616,7 +631,7 @@
       const out = this.led; out.fill(0);
       if (!this.power) return out;
       // visual queue & stamps
-      if (this.vq.length) { const keep = []; for (const q of this.vq) { if (q.t <= nowMs) q.fn(); else keep.push(q); } this.vq = keep; }
+      this.runVq(nowMs);
       const dtf = this.lastFrame ? Math.min(100, nowMs - this.lastFrame) : 16; this.lastFrame = nowMs;
       const dec = Math.exp(-dtf / 95);
       for (let i = 0; i < 256; i++) this.glow[i] *= dec;
@@ -687,7 +702,7 @@
         case 'L3': row(7 + L.octave, LV.ON); break;
         case 'L4':
           if (m === 'Score') { col(L.top, LV.ON, 8, 15); col(L.end, LV.ON, 0, 7); }
-          else if (m === 'Random') this.renderLayer(out, performance.now());
+          else if (m === 'Random') this.renderLayer(out, this.clk.now());
           break;
         case 'L5': { if (m === 'Push') break; const i = this.speeds().indexOf(L.speed); col(i < 0 ? 2 : i, LV.ON); break; }
         case 'R1': row(l, LV.ON); break;

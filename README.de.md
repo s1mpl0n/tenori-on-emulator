@@ -142,6 +142,12 @@ sich ausdehnendes Quadrat), Demo-Song bzw. zufällige Songs der SD-Karte, Kombin
 **Song-Recording** – Alle LED-, Funktions- und CLEAR-Bedienungen werden in Echtzeit aufgezeichnet und
 originalgetreu wiedergegeben; der Demo-Song ist selbst so eine Aufnahme.
 
+**Audio-Export** – Der Knopf **WAV** neben einem Song im Seitenpanel (*Virtuelle SD-Karte*) rendert ihn als
+WAV-Datei (44,1 kHz, 16 Bit, Stereo). Ein unsichtbares zweites Gerät spielt den Song dafür in virtueller Zeit
+in einen `OfflineAudioContext`. Der Export ist so schneller als Echtzeit und frei von Aussetzern, und das Gerät
+auf dem Bildschirm spielt weiter. Songs bis 10 Minuten; der Nachhall bleibt erhalten. Blöcke exportierst du,
+indem du sie vorher als Song aufnimmst (*Main menu → 9 Recording menu*).
+
 **Speicher** – *Save As Default* (Blöcke und Layer-Einstellungen) und automatische Sicherung
 (Preferences, Effekte, Interior, Owner Name) wie in der Backup-Tabelle des Manuals; virtuelle SD-Karte in IndexedDB
 mit JSON-Export/-Import.
@@ -175,6 +181,9 @@ Von Pika Blue übernommen:
   können nicht gelesen werden (nur `.tnw` wird importiert).
 * Die Rückseite des Geräts (durchscheinende LEDs) wird nicht dargestellt.
 * In Hintergrund-Tabs drosseln Browser Timer; ein Worker-Takt hält den Sequencer trotzdem stabil.
+* Der Audio-Export rendert nur Songs (max. 10 Minuten). Der Random-Modus und Voices mit Zufallsanteil klingen
+  bei jeder Wiedergabe etwas anders; die Datei ist also keine bitgenaue Kopie dessen, was beim Aufnehmen zu
+  hören war.
 
 ## Projektaufbau
 
@@ -192,6 +201,7 @@ Von Pika Blue übernommen:
 │       ├── lcd.js        122 × 32 Punkt-LCD
 │       ├── menu.js       Menüsystem (Jog-Dial, OK/CANCEL)
 │       ├── files.js      SD-Karte, Backup, Recording/Wiedergabe, Interior-Modus, Demo
+│       ├── audio-export.js  Song → WAV (unsichtbares Gerät, virtuelle Uhr, OfflineAudioContext)
 │       ├── midi.js       Web-MIDI
 │       └── ui.js         Darstellung, Maus-/Touch-/Tastatureingabe, Seitenpanel
 ├── docker/               Dockerfile, nginx-Konfiguration, Compose-Dateien, optional Caddy (HTTPS)
@@ -218,8 +228,8 @@ prüft ohne Browser alle Menüseiten, Funktionstasten-Anzeigen, den Sequencer un
 npm install && npx playwright install chromium && npm run test:browser
 ```
 
-startet einen Smoke-Test in Chromium (alle Modi, Menüs, Speichern, Recording, Demo-Song, Interior,
-keine Konsolenfehler).
+startet einen Smoke-Test in Chromium (alle Modi, Menüs, Speichern, Recording, WAV-Export, Demo-Song,
+Interior, keine Konsolenfehler).
 
 ```bash
 npm run build
