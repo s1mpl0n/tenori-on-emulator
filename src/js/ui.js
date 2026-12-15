@@ -13,6 +13,12 @@
   const lcd = new T.LCD($('#lcd'));
   window.tenori = { T, synth, dev, files, menu, midi, lcd };
 
+  /* web app manifest (name and home-screen icon on Android): only over http(s) */
+  const manifest = document.querySelector('meta[name="tnr-manifest"]');
+  if (manifest && /^https?:$/.test(location.protocol)) {
+    const link = document.createElement('link'); link.rel = 'manifest'; link.href = manifest.content; document.head.appendChild(link);
+  }
+
   const store = { get: (k, d) => { try { const v = localStorage.getItem('tnr.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('tnr.' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } } };
   const toastEl = document.createElement('div'); toastEl.id = 'toast'; document.body.appendChild(toastEl);
   let toastT = 0;

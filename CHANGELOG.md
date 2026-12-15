@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- App icon: favicon, home-screen icon for iOS and Android and a web app manifest (linked over http(s) only);
+  the single-file version carries the icons inline. `npm run icons` regenerates them.
 - "Use of AI" section in the README: how the project is developed with Claude and how AI-assisted
   commits are marked.
 

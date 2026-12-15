@@ -12,7 +12,8 @@
     "test": "node tests/menu-test.js && node tests/i18n-test.js",
     "test:browser": "node tests/browser-smoke.js",
     "build": "node scripts/build.js",
-    "serve": "node scripts/serve.js"
+    "serve": "node scripts/serve.js",
+    "icons": "node scripts/icons.js"
   },
   "devDependencies": {
     "playwright": "^1.63.0"

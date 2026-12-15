@@ -80,6 +80,19 @@ const url = /^https?:\/\//.test(arg) ? arg : 'file://' + path.resolve(__dirname,
   await tap(0, 0); await p.waitForTimeout(300);
   check('interior exit', await ev(() => tenori.dev.interior === null));
 
+  // icons load; the web app manifest is linked only over http(s) and not in the single-file build
+  const icons = await ev(async () => {
+    const load = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = src; });
+    const hrefs = [...document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')].map((l) => l.href);
+    const r = { links: hrefs.length, linksOk: (await Promise.all(hrefs.map(load))).every(Boolean), inlined: hrefs.every((h) => h.startsWith('data:')) };
+    const m = document.querySelector('link[rel="manifest"]');
+    r.manifest = !!m;
+    if (m) { const j = await (await fetch(m.href)).json(); r.manifestIcons = j.icons.length > 0 && (await Promise.all(j.icons.map((i) => load(new URL(i.src, m.href).href)))).every(Boolean); }
+    return r;
+  });
+  const wantManifest = /^https?:/.test(url) && !icons.inlined;
+  check('icons', icons.links === 3 && icons.linksOk && icons.manifest === wantManifest && (!wantManifest || icons.manifestIcons), icons);
+
   check('no console errors', errs.length === 0, errs);
   await browser.close();
   console.log(fails.length ? `${fails.length} check(s) failed` : 'all checks passed');

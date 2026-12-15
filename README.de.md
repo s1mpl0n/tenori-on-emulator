@@ -182,6 +182,8 @@ Von Pika Blue übernommen:
 ├── src/                  der Emulator – src/index.html öffnen
 │   ├── index.html        Gerät und Seitenpanel
 │   ├── css/tenori.css    Gehäuse, LEDs, Panel
+│   ├── icons/            Favicon und Homescreen-Icons (erzeugt von npm run icons)
+│   ├── manifest.webmanifest  Web-App-Manifest (Name und Icon auf dem Homescreen)
 │   └── js/
 │       ├── data.js       Voice-Liste, Skalen, Werkseinstellungen, LCD-Fonts
 │       ├── i18n.js       Oberflächentexte (Englisch / Deutsch)
@@ -193,7 +195,7 @@ Von Pika Blue übernommen:
 │       ├── midi.js       Web-MIDI
 │       └── ui.js         Darstellung, Maus-/Touch-/Tastatureingabe, Seitenpanel
 ├── docker/               Dockerfile, nginx-Konfiguration, Compose-Dateien, optional Caddy (HTTPS)
-├── scripts/              build.js (Ein-Datei-Version), serve.js (lokaler Server)
+├── scripts/              build.js (Ein-Datei-Version), serve.js (lokaler Server), icons.js (App-Icons)
 ├── tests/                Node-Tests (Menüs, Sequencer, Oberflächentexte) und Playwright-Smoke-Test
 ├── docs/                 Screenshot
 └── .github/workflows/    CI-Tests, GitHub-Pages-Veröffentlichung, Releases
