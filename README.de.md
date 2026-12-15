@@ -142,11 +142,12 @@ sich ausdehnendes Quadrat), Demo-Song bzw. zufällige Songs der SD-Karte, Kombin
 **Song-Recording** – Alle LED-, Funktions- und CLEAR-Bedienungen werden in Echtzeit aufgezeichnet und
 originalgetreu wiedergegeben; der Demo-Song ist selbst so eine Aufnahme.
 
-**Audio-Export** – Der Knopf **WAV** neben einem Song im Seitenpanel (*Virtuelle SD-Karte*) rendert ihn als
-WAV-Datei (44,1 kHz, 16 Bit, Stereo). Ein unsichtbares zweites Gerät spielt den Song dafür in virtueller Zeit
-in einen `OfflineAudioContext`. Der Export ist so schneller als Echtzeit und frei von Aussetzern, und das Gerät
-auf dem Bildschirm spielt weiter. Songs bis 10 Minuten; der Nachhall bleibt erhalten. Blöcke exportierst du,
-indem du sie vorher als Song aufnimmst (*Main menu → 9 Recording menu*).
+**Audio-Export** – Die Knöpfe **WAV** und **MP3** neben einem Song im Seitenpanel (*Virtuelle SD-Karte*)
+rendern ihn als Audiodatei: WAV mit 44,1 kHz, 16 Bit, Stereo (verlustfrei, etwa 10 MB pro Minute) oder MP3 mit
+192 kbit/s (etwa 1,4 MB pro Minute, mit dem Songnamen als Titel-Tag). Ein unsichtbares zweites Gerät spielt den
+Song dafür in virtueller Zeit in einen `OfflineAudioContext`. Der Export ist so schneller als Echtzeit und frei
+von Aussetzern, und das Gerät auf dem Bildschirm spielt weiter. Songs bis 10 Minuten; der Nachhall bleibt
+erhalten. Blöcke exportierst du, indem du sie vorher als Song aufnimmst (*Main menu → 9 Recording menu*).
 
 **Speicher** – *Save As Default* (Blöcke und Layer-Einstellungen) und automatische Sicherung
 (Preferences, Effekte, Interior, Owner Name) wie in der Backup-Tabelle des Manuals; virtuelle SD-Karte in IndexedDB
@@ -193,6 +194,7 @@ Von Pika Blue übernommen:
 │   ├── css/tenori.css    Gehäuse, LEDs, Panel
 │   ├── icons/            Favicon und Homescreen-Icons (erzeugt von npm run icons)
 │   ├── manifest.webmanifest  Web-App-Manifest (Name und Icon auf dem Homescreen)
+│   ├── vendor/lamejs/    MP3-Encoder (Fremdcode, LGPL-3.0, unverändert)
 │   └── js/
 │       ├── data.js       Voice-Liste, Skalen, Werkseinstellungen, LCD-Fonts
 │       ├── i18n.js       Oberflächentexte (Englisch / Deutsch)
@@ -201,7 +203,7 @@ Von Pika Blue übernommen:
 │       ├── lcd.js        122 × 32 Punkt-LCD
 │       ├── menu.js       Menüsystem (Jog-Dial, OK/CANCEL)
 │       ├── files.js      SD-Karte, Backup, Recording/Wiedergabe, Interior-Modus, Demo
-│       ├── audio-export.js  Song → WAV (unsichtbares Gerät, virtuelle Uhr, OfflineAudioContext)
+│       ├── audio-export.js  Song → WAV/MP3 (unsichtbares Gerät, virtuelle Uhr, OfflineAudioContext)
 │       ├── midi.js       Web-MIDI
 │       └── ui.js         Darstellung, Maus-/Touch-/Tastatureingabe, Seitenpanel
 ├── docker/               Dockerfile, nginx-Konfiguration, Compose-Dateien, optional Caddy (HTTPS)
@@ -228,7 +230,7 @@ prüft ohne Browser alle Menüseiten, Funktionstasten-Anzeigen, den Sequencer un
 npm install && npx playwright install chromium && npm run test:browser
 ```
 
-startet einen Smoke-Test in Chromium (alle Modi, Menüs, Speichern, Recording, WAV-Export, Demo-Song,
+startet einen Smoke-Test in Chromium (alle Modi, Menüs, Speichern, Recording, WAV-/MP3-Export, Demo-Song,
 Interior, keine Konsolenfehler).
 
 ```bash
@@ -276,8 +278,11 @@ Vermerk `Co-Authored-By: Claude`, wann immer KI beteiligt war.
 
 ## Lizenz
 
-Code unter der [MIT-Lizenz](LICENSE). TENORI-ON ist eine Marke der Yamaha Corporation; dieses Projekt ist
-weder mit Yamaha verbunden noch von Yamaha unterstützt.
+Code unter der [MIT-Lizenz](LICENSE). Ausnahme: Der MP3-Encoder in `src/vendor/lamejs/`
+([lamejs](https://github.com/zhuker/lamejs), eine JavaScript-Portierung von [LAME](https://lame.sourceforge.io/))
+ist Fremdcode unter der GNU LGPL v3 und unverändert enthalten; siehe die [README](src/vendor/lamejs/README.md)
+dort. TENORI-ON ist eine Marke der Yamaha Corporation; dieses Projekt ist weder mit Yamaha verbunden noch von
+Yamaha unterstützt.
 
 ## Quellen
 

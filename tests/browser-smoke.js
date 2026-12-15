@@ -1,5 +1,5 @@
 // Browser smoke test (Playwright/Chromium): power on, all six modes, function buttons,
-// menus, file save, recording, WAV export, demo song, Interior mode. Fails on console errors.
+// menus, file save, recording, WAV/MP3 export, demo song, Interior mode. Fails on console errors.
 //   npm install && npx playwright install chromium && npm run test:browser
 //   node tests/browser-smoke.js dist/tenori-on-emulator.html   (single-file build)
 //   node tests/browser-smoke.js http://localhost:8080/         (running Docker container)
@@ -75,10 +75,10 @@ const url = /^https?:\/\//.test(arg) ? arg : 'file://' + path.resolve(__dirname,
   check('song saved', (await ev(() => tenori.files.list('SONG').then((l) => l.length))) >= 2);
   // WAV export from the side panel: valid 44.1 kHz / 16-bit stereo file, as long as the song, not silent
   {
-    const btn = '#p-files button[data-wav]:not([data-wav="DEMO-SONG"])';
-    await p.waitForSelector(btn);
-    const name = decodeURIComponent(await p.getAttribute(btn, 'data-wav'));
-    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), p.click(btn)]);
+    const btn = (fmt) => '#p-files button[data-audio="' + fmt + '"]:not([data-n="DEMO-SONG"]):not([disabled])';
+    await p.waitForSelector(btn('wav'));
+    const name = decodeURIComponent(await p.getAttribute(btn('wav'), 'data-n'));
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), p.click(btn('wav'))]);
     const buf = require('fs').readFileSync(await dl.path());
     const dur = await ev((n) => tenori.files.read('SONG', n).then((s) => s.dur), name);
     let peak = 0; for (let i = 44; i + 1 < buf.length; i += 2) peak = Math.max(peak, Math.abs(buf.readInt16LE(i)));
@@ -94,6 +94,23 @@ const url = /^https?:\/\//.test(arg) ? arg : 'file://' + path.resolve(__dirname,
       return out;
     }, name);
     check('wav replay state', replay[0] === recState && replay[1] === recState);
+    // MP3: ID3 tag with the song name, MPEG-1 Layer III frames at 192 kbit/s / 44.1 kHz, decodes to
+    // at least the song length (each export renders anew: the reverb tail can end a little earlier)
+    await p.waitForSelector(btn('mp3'));
+    const [dl3] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), p.click(btn('mp3'))]);
+    const m = require('fs').readFileSync(await dl3.path());
+    const tagEnd = 10 + ((m[6] << 21) | (m[7] << 14) | (m[8] << 7) | m[9]);
+    const tit = m.indexOf('TIT2'), title = tit > 0 ? m.toString('latin1', tit + 11, tit + 10 + m.readUInt32BE(tit + 4)) : '';
+    const dec = await ev(async (b64) => {
+      const ab = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
+      const a = await new OfflineAudioContext(2, 128, 44100).decodeAudioData(ab);
+      let pk = 0; const d = a.getChannelData(0); for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i]));
+      return { seconds: +a.duration.toFixed(2), ch: a.numberOfChannels, peak: +pk.toFixed(3) };
+    }, m.toString('base64'));
+    const mp = { file: dl3.suggestedFilename(), id3: m.toString('latin1', 0, 3) + m[3], title, sync: m[tagEnd] === 0xFF && (m[tagEnd + 1] & 0xFE) === 0xFA,
+      kbps: m[tagEnd + 2] >> 4 === 11 ? 192 : m[tagEnd + 2] >> 4, khz: ((m[tagEnd + 2] >> 2) & 3) === 0 ? 44.1 : '?', kb: Math.round(m.length / 1024), decoded: dec, wav: w.seconds };
+    check('mp3 export', mp.file === name + '.mp3' && mp.id3 === 'ID33' && title === name && mp.sync && mp.kbps === 192 && mp.khz === 44.1
+      && dec.ch === 2 && dec.seconds >= w.song && dec.seconds < w.seconds + 1 && dec.peak > 0.01, mp);
   }
   // Demo song
   await p.click('#p-demo-song'); await p.waitForTimeout(11500);

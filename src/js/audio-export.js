@@ -1,4 +1,4 @@
-/* TENORI-ON Web Emulator – audio export: renders a recorded song to a WAV file.
+/* TENORI-ON Web Emulator – audio export: renders a recorded song to a WAV or MP3 file.
  *
  * A second, headless device replays the song. Its synth renders into an
  * OfflineAudioContext and a virtual clock drives the sequencer, the recorded
@@ -6,6 +6,7 @@
  * dropouts, independent of the device on screen. Where the browser has
  * OfflineAudioContext.suspend() (Chrome, Edge, Safari) the song is fed in short
  * chunks while it renders; otherwise (Firefox) every note is scheduled first.
+ * MP3 is encoded with lamejs (src/vendor/lamejs, LGPL-3.0), loaded on first use.
  */
 'use strict';
 (function (T) {
@@ -15,6 +16,8 @@
   const LEAD_MS = 60;           // Files.playSong starts the song 60 ms after the call
   const TAIL_S = 4;             // room for note releases and the reverb tail
   const MAX_MIN = 10;           // longest song that can be exported (memory)
+  const MP3_KBPS = 192;         // constant bit rate, joint stereo
+  const LAME_SRC = 'vendor/lamejs/lame.all.js'; // relative to index.html; inlined in the single-file build
 
   /** Time source with timers that only moves when advance() is called. */
   class VirtualClock {
@@ -111,6 +114,8 @@
     return { buffer, frames, device: dev };
   }
 
+  const s16 = (x) => { x = Math.max(-1, Math.min(1, x)); return Math.round(x < 0 ? x * 0x8000 : x * 0x7FFF); };
+
   /** Encode the first `frames` frames of an AudioBuffer as a 16-bit PCM WAV file. */
   function toWav(buffer, frames) {
     frames = frames === undefined ? buffer.length : frames;
@@ -124,16 +129,79 @@
     const data = [], out = new Int16Array(ab, 44);
     for (let c = 0; c < ch; c++) data.push(buffer.getChannelData(c));
     for (let i = 0, j = 0; i < frames; i++) {
-      for (let c = 0; c < ch; c++) { const x = Math.max(-1, Math.min(1, data[c][i])); out[j++] = Math.round(x < 0 ? x * 0x8000 : x * 0x7FFF); }
+      for (let c = 0; c < ch; c++) out[j++] = s16(data[c][i]);
     }
     return new Blob([ab], { type: 'audio/wav' });
   }
 
-  /** Render a song and return { blob, seconds }. */
-  async function songToWav(song, env, opts) {
-    const r = await renderSong(song, env, opts);
-    return { blob: toWav(r.buffer, r.frames), seconds: r.frames / SR };
+  /* ---------------- MP3 ---------------- */
+  let lameP = null;
+  function loadLame() { // the encoder is ~0.5 MB of script: load it only when an MP3 is wanted
+    if (window.lamejs && window.lamejs.Mp3Encoder) return Promise.resolve(window.lamejs);
+    if (!lameP) {
+      lameP = new Promise((res, rej) => {
+        const fail = () => { lameP = null; rej(Object.assign(new Error('MP3 encoder could not be loaded'), { code: 'err.mp3Load' })); };
+        const el = document.createElement('script'); el.src = LAME_SRC;
+        el.onload = () => (window.lamejs && window.lamejs.Mp3Encoder ? res(window.lamejs) : fail());
+        el.onerror = fail;
+        document.head.appendChild(el);
+      });
+    }
+    return lameP;
   }
 
-  T.AudioExport = { renderSong, toWav, songToWav, VirtualClock, SAMPLE_RATE: SR, MAX_MINUTES: MAX_MIN };
+  // ID3v2.3 tag: title, artist (owner name, if set) and the encoding software
+  function id3(meta) {
+    const frames = [];
+    const text = (id, str) => {
+      if (!str) return;
+      const b = [0]; for (const ch of String(str)) { const c = ch.codePointAt(0); b.push(c < 256 ? c : 63); } // ISO-8859-1
+      const f = new Uint8Array(10 + b.length), v = new DataView(f.buffer);
+      for (let i = 0; i < 4; i++) f[i] = id.charCodeAt(i);
+      v.setUint32(4, b.length); f.set(b, 10); frames.push(f);
+    };
+    text('TIT2', meta.title); text('TPE1', meta.artist); text('TSSE', meta.software);
+    const size = frames.reduce((n, f) => n + f.length, 0), tag = new Uint8Array(10 + size);
+    tag.set([0x49, 0x44, 0x33, 3, 0, 0, (size >> 21) & 0x7F, (size >> 14) & 0x7F, (size >> 7) & 0x7F, size & 0x7F]);
+    let o = 10; for (const f of frames) { tag.set(f, o); o += f.length; }
+    return tag;
+  }
+
+  /** Encode the first `frames` frames of an AudioBuffer as MP3 (192 kbit/s CBR), in slices so the page stays responsive. */
+  async function toMp3(buffer, frames, meta, onProgress) {
+    const lame = await loadLame();
+    const ch = Math.min(2, buffer.numberOfChannels), enc = new lame.Mp3Encoder(ch, buffer.sampleRate, MP3_KBPS);
+    const L = buffer.getChannelData(0), R = ch > 1 ? buffer.getChannelData(1) : null;
+    const B = 1152 * 8, l = new Int16Array(B), r = new Int16Array(B), parts = [id3(meta || {})];
+    let t = performance.now();
+    for (let i = 0; i < frames; i += B) {
+      const n = Math.min(B, frames - i);
+      for (let j = 0; j < n; j++) { l[j] = s16(L[i + j]); if (R) r[j] = s16(R[i + j]); }
+      const out = R ? enc.encodeBuffer(l.subarray(0, n), r.subarray(0, n)) : enc.encodeBuffer(l.subarray(0, n));
+      if (out.length) parts.push(out);
+      if (performance.now() - t > 12) { if (onProgress) onProgress(i / frames); await pause(); t = performance.now(); }
+    }
+    const end = enc.flush(); if (end.length) parts.push(end);
+    return new Blob(parts, { type: 'audio/mpeg' });
+  }
+
+  /**
+   * Render a song and encode it. opts.format: 'wav' (default) or 'mp3'; opts.title, opts.artist
+   * (MP3 tag); opts.onProgress(0..1) over rendering and encoding. Resolves to { blob, seconds, ext }.
+   */
+  async function exportSong(song, env, opts) {
+    opts = opts || {};
+    const mp3 = opts.format === 'mp3', prog = opts.onProgress || (() => {});
+    if (mp3) await loadLame();         // fail early, before rendering
+    const share = mp3 ? 0.7 : 1;       // rendering takes about 70 % of an MP3 export
+    const r = await renderSong(song, env, { onProgress: (f) => prog(f * share), noSuspend: opts.noSuspend });
+    const seconds = r.frames / SR;
+    if (!mp3) return { blob: toWav(r.buffer, r.frames), seconds, ext: 'wav' };
+    const meta = { title: opts.title, artist: opts.artist, software: 'TENORI-ON Web Emulator ' + (T.VERSION || '') };
+    const blob = await toMp3(r.buffer, r.frames, meta, (f) => prog(share + f * (1 - share)));
+    prog(1);
+    return { blob, seconds, ext: 'mp3' };
+  }
+
+  T.AudioExport = { renderSong, exportSong, toWav, toMp3, loadLame, VirtualClock, SAMPLE_RATE: SR, MAX_MINUTES: MAX_MIN, MP3_KBPS };
 })(window.TNR);

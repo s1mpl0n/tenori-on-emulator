@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format follows
   new **WAV** button in the side panel. A second, invisible device replays the song into an
   `OfflineAudioContext`, driven by a virtual clock: faster than real time, without dropouts, and independent
   of the device on screen. Songs up to 10 minutes; the reverb tail is kept, trailing silence is cut.
+- MP3 export (192 kbit/s, stereo, ID3 tag with song title) with the **MP3** button next to WAV. Encoder:
+  [lamejs](https://github.com/zhuker/lamejs) 1.2.1, unmodified in `src/vendor/lamejs/` (LGPL-3.0), loaded only
+  when needed; the single-file version carries it inline and is therefore about 950 KB.
 - App icon: favicon, home-screen icon for iOS and Android and a web app manifest (linked over http(s) only);
   the single-file version carries the icons inline. `npm run icons` regenerates them.
 - "Use of AI" section in the README: how the project is developed with Claude and how AI-assisted

@@ -164,6 +164,7 @@ body.on #hint { opacity: 0; }
 #panel details { margin-top: 10px; }
 #panel summary { cursor: pointer; color: #c9d1d8; }
 #panel footer { margin-top: 22px; font-size: 11.5px; color: #7d858c; border-top: 1px solid rgba(255, 255, 255, 0.07); padding-top: 12px; }
+#panel footer a { color: #8fb8e0; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(20, 22, 25, 0.95); color: #fff; padding: 9px 16px; border-radius: 8px; font-size: 13.5px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 10; }
 #toast.show { opacity: 1; }
 

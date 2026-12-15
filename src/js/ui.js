@@ -302,18 +302,18 @@
 
   /* virtual SD card */
   const TYPES = [['SONG', 'Songs'], ['ALLB', 'All Blocks'], ['BLCK', 'Current Block'], ['LAYR', 'Current Layer'], ['SETT', 'All Settings'], ['SMPL', 'Samplings']];
-  let wavBusy = null; // { name, label } while a song is rendered to WAV
+  let audioBusy = null; // { name, fmt, label } while a song is rendered to an audio file
   async function refreshFiles() {
     const box = $('#p-files'); const parts = [];
     for (const [type, label] of TYPES) {
       const l = await files.list(type);
       if (!l.length) continue;
       parts.push('<div class="ty">' + label + '</div>' + l.map((f) => {
-        const n = encodeURIComponent(f.name);
-        const wav = type !== 'SONG' ? '' : wavBusy && wavBusy.name === f.name
-          ? '<button data-wav="' + n + '" disabled>' + wavBusy.label + '</button>'
-          : '<button data-wav="' + n + '" title="' + t('sd.wav.tip') + '">WAV</button>';
-        return '<div class="f"><span>' + f.name.replace(/[<&>]/g, '') + '</span><span class="b">' + wav
+        const n = encodeURIComponent(f.name), tip = { wav: t('sd.wav.tip'), mp3: t('sd.mp3.tip') };
+        const audio = type !== 'SONG' ? '' : ['wav', 'mp3'].map((fmt) => (audioBusy && audioBusy.name === f.name && audioBusy.fmt === fmt
+          ? '<button data-audio="' + fmt + '" data-n="' + n + '" disabled>' + audioBusy.label + '</button>'
+          : '<button data-audio="' + fmt + '" data-n="' + n + '" title="' + tip[fmt] + '">' + fmt.toUpperCase() + '</button>')).join('');
+        return '<div class="f"><span>' + f.name.replace(/[<&>]/g, '') + '</span><span class="b">' + audio
           + '<button data-t="' + type + '" data-n="' + n + '" title="' + t('sd.export.tip') + '">' + t('sd.export') + '</button></span></div>';
       }).join(''));
     }
@@ -325,27 +325,30 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   };
   // songs as audio: rendered offline by a second, headless device (js/audio-export.js)
-  async function exportWav(name) {
-    if (wavBusy) { toast(t('toast.wavBusy')); return; }
+  async function exportAudio(name, fmt) {
+    if (audioBusy) { toast(t('toast.audioBusy')); return; }
     const show = (label) => {
-      wavBusy.label = label;
-      const b = $('#p-files button[data-wav="' + encodeURIComponent(name) + '"]');
+      audioBusy.label = label;
+      const b = $('#p-files button[data-audio="' + fmt + '"][data-n="' + encodeURIComponent(name) + '"]');
       if (b) { b.disabled = true; b.textContent = label; }
     };
-    wavBusy = { name, label: '…' }; show('…');
-    toast(t('toast.wavStart', { name }));
+    audioBusy = { name, fmt, label: '…' }; show('…');
+    toast(t('toast.audioStart', { name, fmt: fmt.toUpperCase() }));
     try {
       const song = await files.read('SONG', name);
-      const r = await T.AudioExport.songToWav(song, { synth, dev, files }, { onProgress: (f) => show(Math.floor(f * 100) + ' %') });
-      download(r.blob, name + '.wav');
-      const s = Math.round(r.seconds);
-      toast(t('toast.wavDone', { name: name + '.wav', len: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }));
+      const r = await T.AudioExport.exportSong(song, { synth, dev, files }, {
+        format: fmt, title: name, artist: song.owner && song.owner !== 'No Name' ? song.owner : '',
+        onProgress: (f) => show(Math.floor(f * 100) + ' %'),
+      });
+      download(r.blob, name + '.' + r.ext);
+      const sec = Math.round(r.seconds);
+      toast(t('toast.audioDone', { name: name + '.' + r.ext, len: Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') }));
     } catch (e) { console.error(e); toastErr(e); }
-    wavBusy = null; refreshFiles();
+    audioBusy = null; refreshFiles();
   }
   $('#p-files').addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
-    if (b.dataset.wav) { exportWav(decodeURIComponent(b.dataset.wav)); return; }
+    if (b.dataset.audio) { exportAudio(decodeURIComponent(b.dataset.n), b.dataset.audio); return; }
     try {
       const name = decodeURIComponent(b.dataset.n), json = await files.exportFile(b.dataset.t, name);
       download(new Blob([json], { type: 'application/json' }), name + '.' + b.dataset.t.toLowerCase() + '.json');

@@ -20,5 +20,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Third-party code: src/vendor/lamejs/ (lamejs, MP3 encoder) is licensed under the
+GNU Lesser General Public License v3, not under the MIT License above; see the
+files in that folder.
+
 TENORI-ON is a trademark of Yamaha Corporation. This project is not affiliated
 with, endorsed by or sponsored by Yamaha Corporation.
