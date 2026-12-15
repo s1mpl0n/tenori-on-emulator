@@ -6,7 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- "Use of AI" section in the README: how the project is developed with Claude and how AI-assisted
+  commits are marked.
+
 ### Changed
+- Maintainer (s1mpl0n) named in `LICENSE` and `package.json`.
 - GitHub Actions updated to their Node 24 versions (checkout v7, setup-node v7, configure-pages v6,
   upload-pages-artifact v5, deploy-pages v5); CI runs on Node.js 24.
 

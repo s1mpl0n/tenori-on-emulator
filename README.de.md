@@ -22,6 +22,7 @@ und der *Quick Guide*; die Erweiterungen der Pika-Blue-Firmware lassen sich opti
 * [Bekannte Grenzen](#bekannte-grenzen)
 * [Projektaufbau](#projektaufbau)
 * [Entwicklung](#entwicklung)
+* [Einsatz von KI](#einsatz-von-ki)
 * [Lizenz](#lizenz)
 
 ## Schnellstart
@@ -250,6 +251,16 @@ als Beschreibung und der Ein-Datei-Version als Anhang.
 Der Workflow `.github/workflows/pages.yml` veröffentlicht den Emulator bei jedem Push auf `main`.
 Einmalig unter *Settings → Pages → Build and deployment → Source* „GitHub Actions“ auswählen.
 Die Ein-Datei-Version liegt danach zusätzlich unter `…/dist/tenori-on-emulator.html`.
+
+## Einsatz von KI
+
+Dieses Projekt wird von [s1mpl0n](https://github.com/s1mpl0n) betreut und mit Hilfe von
+[Claude](https://www.anthropic.com/claude) entwickelt, einem KI-Programmierassistenten von Anthropic. Der größte
+Teil von Code und Dokumentation wurde von Claude geschrieben – auf Grundlage des TENORI-ON Manuals, des Quick Guides
+und der Pika-Blue-Dokumentation; s1mpl0n gibt Ziele und Richtung vor, prüft die Änderungen und veröffentlicht sie.
+
+Die Historie zeigt das offen: Die ersten Commits stammen von Claude als Autor, spätere vom Maintainer mit dem
+Vermerk `Co-Authored-By: Claude`, wann immer KI beteiligt war.
 
 ## Lizenz
 

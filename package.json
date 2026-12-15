@@ -2,6 +2,7 @@
   "name": "tenori-on-web-emulator",
   "version": "0.1.1",
   "description": "Unofficial browser emulator of the TENORI-ON: 16x16 LED matrix, 16 layers, six performance modes, 16 blocks, LCD menus",
+  "author": "s1mpl0n",
   "private": true,
   "license": "MIT",
   "engines": {
