@@ -254,7 +254,7 @@ Changes are listed in [CHANGELOG.md](CHANGELOG.md). For a new version: raise the
 the changelog, commit, then tag and push:
 
 ```bash
-git tag -a v0.1.1 -m "Version 0.1.1" && git push origin main v0.1.1
+git tag -a v0.1.2 -m "Version 0.1.2" && git push origin main v0.1.2
 ```
 
 The workflow `.github/workflows/release.yml` then creates the GitHub release with the changelog section as

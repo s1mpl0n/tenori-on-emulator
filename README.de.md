@@ -254,7 +254,7 @@ Neue Oberflächentexte gehören in beiden Sprachen nach `src/js/i18n.js`.
 Abschnitt im Changelog ergänzen, committen, dann taggen und pushen:
 
 ```bash
-git tag -a v0.1.1 -m "Version 0.1.1" && git push origin main v0.1.1
+git tag -a v0.1.2 -m "Version 0.1.2" && git push origin main v0.1.2
 ```
 
 Der Workflow `.github/workflows/release.yml` legt daraufhin das GitHub-Release an – mit dem Changelog-Abschnitt

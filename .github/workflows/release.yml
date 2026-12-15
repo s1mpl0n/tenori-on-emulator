@@ -1,5 +1,5 @@
 # Creates a GitHub release when a version tag is pushed, e.g.
-#   git tag -a v0.1.1 -m "Version 0.1.1" && git push origin v0.1.1
+#   git tag -a v0.1.2 -m "Version 0.1.2" && git push origin v0.1.2
 # The release notes are taken from CHANGELOG.md; the single-file version is attached.
 name: Release
 

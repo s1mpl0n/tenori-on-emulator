@@ -6,26 +6,53 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] – 2026-12-15
+
+Songs can now be exported as audio files (WAV and MP3). The release also brings an app icon, CI on
+Node.js 24 and notes on the maintainer and on the use of AI. It consists of the five commits made since
+0.1.1 plus the release commit; they are listed at the end of this section.
+
 ### Added
-- Audio export: songs on the virtual SD card can be saved as WAV files (44.1 kHz, 16 bit, stereo) with the
-  new **WAV** button in the side panel. A second, invisible device replays the song into an
-  `OfflineAudioContext`, driven by a virtual clock: faster than real time, without dropouts, and independent
-  of the device on screen. Songs up to 10 minutes; the reverb tail is kept, trailing silence is cut.
-- MP3 export (192 kbit/s, stereo, ID3 tag with song title) with the **MP3** button next to WAV. Encoder:
-  [lamejs](https://github.com/zhuker/lamejs) 1.2.1, unmodified in `src/vendor/lamejs/` (LGPL-3.0), loaded only
-  when needed; the single-file version carries it inline and is therefore about 950 KB.
-- App icon: favicon, home-screen icon for iOS and Android and a web app manifest (linked over http(s) only);
-  the single-file version carries the icons inline. `npm run icons` regenerates them.
-- "Use of AI" section in the README: how the project is developed with Claude and how AI-assisted
-  commits are marked.
+- Audio export as **WAV** (44.1 kHz, 16 bit, stereo): new button next to each song in the side panel
+  (*Virtual SD card*). A second, invisible device replays the song into an `OfflineAudioContext`, driven by
+  a virtual clock: faster than real time, without dropouts, and independent of the device on screen. Songs
+  up to 10 minutes; the reverb tail is kept, trailing silence is cut. Chrome, Edge and Safari feed the song
+  in chunks while it renders (`OfflineAudioContext.suspend()`); Firefox schedules all notes first.
+- Audio export as **MP3** (192 kbit/s, stereo) with an ID3 tag: song name as title, owner name as artist
+  (if set), encoder software. Encoder: [lamejs](https://github.com/zhuker/lamejs) 1.2.1, a JavaScript port
+  of LAME, unmodified in `src/vendor/lamejs/` with the LGPL-3.0 and GPL-3.0 texts and a README (origin,
+  checksum, how to replace it). It is loaded on the first MP3 export only.
+- Progress display on the export button, messages when an export starts, ends or fails (English/German).
+- App icon: favicon, home-screen icon for iOS and Android and a web app manifest (linked over http(s)
+  only). `npm run icons` (`scripts/icons.js`) regenerates the icons in `src/icons/`.
+- "Use of AI" / "Einsatz von KI" section in `README.md` and `README.de.md`: how the project is developed
+  with Claude and how AI-assisted commits are marked.
 
 ### Changed
-- The SD card list in the side panel labels the JSON download as **JSON**.
-- Device, file and menu timing goes through an exchangeable clock (`T.REAL_CLOCK`), so the sequencer can
-  also run on virtual time.
-- Maintainer (s1mpl0n) named in `LICENSE` and `package.json`.
+- Side panel, SD card list: songs have the buttons WAV, MP3 and JSON; the JSON download (formerly
+  "Export") is labelled **JSON**, and tooltips describe each format. The panel footer credits lamejs/LAME
+  and their licence.
+- The single-file version (`npm run build`) also inlines the icons and the MP3 encoder with its licence
+  text; it grows from about 250 KB (0.1.1) to about 950 KB.
+- Docker (nginx) and `npm run serve` deliver `manifest.webmanifest` as `application/manifest+json`.
+- Internals: timing in device, files and menus goes through an exchangeable clock (`T.REAL_CLOCK`);
+  `Device` and `Files` accept a `headless` option, `Synth` can render into a given `OfflineAudioContext`,
+  and `Files.read()` returns the data of an SD card file.
+- Browser smoke test: additionally checks the icons and the web app manifest, the WAV and MP3 files, and
+  that the export replay ends in the state the recording ended in.
+- `LICENSE`: maintainer (s1mpl0n) in the copyright line, note on the LGPL-licensed MP3 encoder;
+  `package.json`: `author` field.
 - GitHub Actions updated to their Node 24 versions (checkout v7, setup-node v7, configure-pages v6,
   upload-pages-artifact v5, deploy-pages v5); CI runs on Node.js 24.
+
+### Commits in this release
+In order, as listed by `git log v0.1.1..v0.1.2`:
+1. `CI: update GitHub Actions to Node 24 versions` – workflows on Node 24.
+2. `Docs: add "Use of AI" section, name the maintainer` – READMEs, `LICENSE`, `package.json`.
+3. `Add app icon: favicon, home-screen icons and web app manifest` – icons, manifest, build, nginx, tests.
+4. `Add audio export: render songs as WAV files` – exchangeable clock, headless device, WAV export, tests.
+5. `Add MP3 export (lamejs)` – MP3 export, vendored encoder with licence texts, tests.
+6. `Release 0.1.2` – version number and this changelog section.
 
 ## [0.1.1] – 2026-12-08
 
@@ -63,6 +90,7 @@ First public version: TENORI-ON emulator with 16 × 16 LED matrix, 16 layers, al
 optional Pika Blue firmware extensions, plus tests and GitHub workflows. (Its `package.json` still carried
 the placeholder version 1.0.0.)
 
-[Unreleased]: ../../compare/v0.1.1...HEAD
+[Unreleased]: ../../compare/v0.1.2...HEAD
+[0.1.2]: ../../compare/v0.1.1...v0.1.2
 [0.1.1]: ../../compare/v0.1.0...v0.1.1
 [0.1.0]: ../../releases/tag/v0.1.0
